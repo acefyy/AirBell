@@ -1,0 +1,276 @@
+import { cookies } from "next/headers";
+import { eq, and } from "drizzle-orm";
+import { database } from "@/db";
+import { schools, members, user, publications } from "@/db/schema";
+import { auth } from "@/lib/auth";
+import { activity, profile, seed, today, type Workspace } from "@/lib/model";
+import { conflict, decide, undo, applied } from "@/lib/engine";
+import { forecast } from "@/lib/forecast";
+import { authorize } from "@/lib/access";
+import { z } from "zod";
+const id = z.uuid();
+const command = z.discriminatedUnion("op", [
+  z.object({ op: z.enum(["read", "demo", "exit"]) }),
+  z.object({ op: z.literal("profile"), school: profile }),
+  z.object({ op: z.literal("save"), items: z.array(activity).min(1).max(200) }),
+  z.object({ op: z.enum(["remove", "undo", "publish", "withdraw"]), id }),
+  z.object({
+    op: z.literal("decide"),
+    id,
+    date: z.iso.date(),
+    accept: z.boolean(),
+    preview: z.string().max(5000),
+  }),
+  z.object({
+    op: z.literal("draft"),
+    id,
+    decisions: z.array(id).min(1).max(500),
+    title: z.string().trim().min(1).max(130),
+    body: z.string().trim().min(1).max(5000),
+  }),
+  z.object({
+    op: z.enum(["invite", "revoke"]),
+    id: z.string().min(1).max(150),
+  }),
+]);
+const reply = (data: unknown, status = 200) =>
+  Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+export async function POST(r: Request) {
+  if (
+    r.headers.get("origin") !==
+      new URL(process.env.BETTER_AUTH_URL || r.url).origin ||
+    !r.headers.get("content-type")?.startsWith("application/json")
+  )
+    return reply({ error: "Invalid origin" }, 403);
+  try {
+    const raw = await r.json();
+    const c = command.parse(raw);
+    const db = database(),
+      jar = await cookies();
+    if (c.op === "exit") {
+      jar.delete("air-demo");
+      return reply({});
+    }
+    if (c.op === "demo") {
+      const key = crypto.randomUUID();
+      await db.insert(schools).values({ id: key, data: seed() });
+      jar.set("air-demo", key, {
+        httpOnly: true,
+        sameSite: "lax",
+        maxAge: 86400,
+        path: "/",
+        secure: r.url.startsWith("https"),
+      });
+    }
+    const demo = jar.get("air-demo")?.value;
+    const session = demo
+      ? null
+      : await auth().api.getSession({ headers: r.headers });
+    if (!demo && !session) return reply({ error: "Sign in to continue" }, 401);
+    const member = session
+      ? (
+          await db
+            .select()
+            .from(members)
+            .where(eq(members.userId, session.user.id))
+        )[0]
+      : undefined;
+    const role = demo ? "admin" : member?.role || "admin";
+    authorize(role, c.op);
+    let key = demo || member?.school;
+    let created = false;
+    if (!key) {
+      if (c.op === "read")
+        return reply({
+          role,
+          email: session?.user.email,
+          account: session?.user.id,
+        });
+      if (c.op !== "profile" || !session)
+        return reply({ error: "Create a school first" }, 400);
+      const schoolId = crypto.randomUUID(),
+        userId = session.user.id;
+      await db.transaction(async (tx) => {
+        await tx.insert(schools).values({
+          id: schoolId,
+          data: {
+            school: c.school,
+            demo: false,
+            items: [],
+            history: [],
+            notices: [],
+          },
+        });
+        await tx
+          .insert(members)
+          .values({ school: schoolId, userId, role: "admin" });
+      });
+      key = schoolId;
+      created = true;
+    }
+    const [row] = await db.select().from(schools).where(eq(schools.id, key));
+    if (!row || row.data.demo !== !!demo)
+      return reply({ error: "School unavailable" }, 404);
+    const w: Workspace = row.data;
+    let version = row.version;
+    if (!created && c.op !== "read" && c.op !== "demo") {
+      if (raw.version !== version)
+        return reply(
+          { error: "Schedule changed. Refresh before continuing." },
+          409,
+        );
+      if (c.op === "profile") {
+        for (const a of w.items) {
+          const issue = conflict(a, [], c.school);
+          if (issue) throw Error(a.name + " · " + issue);
+        }
+        w.school = c.school;
+      }
+      if (c.op === "save")
+        for (const item of c.items) {
+          const old = w.items.find((v) => v.id === item.id);
+          item.skip = old?.skip || [];
+          const issue = conflict(item, w.items, w.school);
+          if (issue) throw Error(item.name + " · " + issue);
+          w.items = w.items.filter((v) => v.id !== item.id).concat(item);
+        }
+      if (c.op === "remove") w.items = w.items.filter((v) => v.id !== c.id);
+      if (c.op === "decide")
+        decide(
+          w,
+          await forecast(w.school, w.demo, true),
+          c.id,
+          c.date,
+          c.accept,
+          c.preview,
+        );
+      if (c.op === "undo") undo(w, c.id);
+      if (c.op === "draft") {
+        if (
+          c.decisions.some((d) => !applied(w).some((h) => h.id === d)) ||
+          w.notices.some((n) => n.id === c.id && n.published)
+        )
+          throw Error("Choose approved changes and an unpublished draft");
+        w.notices = w.notices.filter((n) => n.id !== c.id);
+        w.notices.unshift({
+          id: c.id,
+          title: c.title,
+          body: c.body,
+          decisions: c.decisions,
+          published: false,
+          school: w.school.name,
+          date: today(w.school, w.demo),
+          demo: w.demo,
+        });
+      }
+      const notice =
+        "id" in c ? w.notices.find((n) => n.id === c.id) : undefined;
+      if (c.op === "publish" || c.op === "withdraw") {
+        if (!notice || notice.published === (c.op === "publish"))
+          throw Error("Check notice status");
+        if (
+          c.op === "publish" &&
+          (!notice.decisions ||
+            notice.decisions.some((d) => !applied(w).some((h) => h.id === d)))
+        )
+          throw Error("Schedule changed. Create a new draft.");
+        notice.published = c.op === "publish";
+      }
+      const school = key;
+      await db.transaction(async (tx) => {
+        const updated = await tx
+          .update(schools)
+          .set({ data: w, version: version + 1 })
+          .where(and(eq(schools.id, school), eq(schools.version, version)))
+          .returning();
+        if (!updated.length) throw Error("Refresh and try again");
+        if (c.op === "publish" && notice)
+          await tx.insert(publications).values({
+            id: notice.id,
+            school,
+            content: { ...notice, decisions: undefined },
+          });
+        if (c.op === "withdraw")
+          await tx
+            .delete(publications)
+            .where(
+              and(eq(publications.id, c.id), eq(publications.school, school)),
+            );
+        if (c.op === "invite" || c.op === "revoke") {
+          if (demo) throw Error("Use a real school account");
+          if (c.op === "invite") {
+            const [person] = await tx
+              .select()
+              .from(user)
+              .where(eq(user.id, c.id));
+            if (!person) throw Error("Check the teacher account ID");
+            await tx
+              .insert(members)
+              .values({ userId: person.id, school, role: "teacher" });
+          } else
+            await tx
+              .delete(members)
+              .where(
+                and(
+                  eq(members.school, school),
+                  eq(members.role, "teacher"),
+                  eq(members.userId, c.id),
+                ),
+              );
+        }
+      });
+      version++;
+    }
+    const teachers =
+      role === "admin" && !demo
+        ? await db
+            .select({ id: user.id, name: user.name })
+            .from(members)
+            .innerJoin(user, eq(user.id, members.userId))
+            .where(and(eq(members.school, key), eq(members.role, "teacher")))
+        : [];
+    return reply({
+      w: role === "teacher" ? { ...w, notices: [] } : w,
+      version,
+      role,
+      teachers,
+      f: await forecast(w.school, w.demo),
+      email: session?.user.email,
+      account: session?.user.id,
+    });
+  } catch (e) {
+    if (e instanceof z.ZodError)
+      return reply(
+        {
+          error:
+            Array.from(e.issues[0].path).map(String).join(".") +
+            " " +
+            e.issues[0].message,
+        },
+        400,
+      );
+    const message = e instanceof Error ? e.message : "";
+    if (
+      !message ||
+      /query|postgres|sql|constraint|params:|database|syntax|secret/i.test(
+        message,
+      )
+    ) {
+      console.error(
+        "Workspace operation failed",
+        e instanceof Error && e.cause instanceof Error
+          ? e.cause.message.slice(0, 90)
+          : e instanceof Error
+            ? e.name
+            : "unknown",
+      );
+      return reply(
+        {
+          error: "Unable to save. Check database setup or existing membership.",
+        },
+        400,
+      );
+    }
+    return reply({ error: message.slice(0, 170) }, 400);
+  }
+}

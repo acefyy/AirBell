@@ -1,0 +1,370 @@
+"use client";
+import { useState } from "react";
+import { Button, Field, Modal } from "./ui";
+import {
+  types,
+  empty,
+  school,
+  day,
+  type Activity,
+  type Workspace,
+} from "@/lib/model";
+import { preview, template } from "@/lib/csv";
+import { summary } from "@/lib/engine";
+export type Run = (data: Record<string, unknown>) => Promise<boolean>;
+type Props = { run: Run; close: () => void; w: Workspace };
+export function Editor({ run, close, w, item }: { item: Activity } & Props) {
+  const [a, set] = useState(item);
+  const existing = w.items.some((b) => b.id === a.id);
+  const field = (
+    k: keyof Activity,
+    label: string,
+    type = "text",
+    required = false,
+  ) => (
+    <Field
+      label={label}
+      type={type}
+      required={required}
+      value={String(a[k])}
+      onChange={(e) => set({ ...a, [k]: e.target.value })}
+    />
+  );
+  const select = (
+    k: keyof Activity,
+    label: string,
+    options: readonly string[],
+  ) => (
+    <label>
+      {label}
+      <select
+        value={String(a[k])}
+        onChange={(e) => set({ ...a, [k]: e.target.value })}
+      >
+        {options.map((x) => (
+          <option key={x}>{x}</option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <Modal title={existing ? "Edit activity" : "Add activity"} close={close}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run({ op: "save", items: [a] });
+        }}
+      >
+        {field("name", "Activity name", "text", true)}
+        <div className="pair">
+          {select("type", "Type", types)}
+          {field("date", "First date", "date", true)}
+          {field("start", "Starts", "time", true)}
+          {field("end", "Ends", "time", true)}
+          {select("intensity", "Intensity", ["Light", "Moderate", "Vigorous"])}
+          {select("priority", "Priority", ["Normal", "High"])}
+          {field("room", "Assigned space")}
+          {field("staff", "Staff member")}
+        </div>
+        <div className="row wrap">
+          {(["outdoor", "flexible", "weekly"] as const).map((k) => (
+            <label className="row" key={k}>
+              <input
+                type="checkbox"
+                checked={a[k]}
+                onChange={() => set({ ...a, [k]: !a[k] })}
+              />
+              {k}
+            </label>
+          ))}
+        </div>
+        {a.outdoor && (
+          <label>
+            Indoor alternative
+            <select
+              value={a.alternative}
+              onChange={(e) => set({ ...a, alternative: e.target.value })}
+            >
+              <option value="">None</option>
+              {w.school.rooms
+                .split(",")
+                .map((x) => x.trim())
+                .filter(Boolean)
+                .map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+            </select>
+          </label>
+        )}
+        {field("notes", "Private notes")}
+        {existing && item.weekly && (
+          <small>
+            Edits and deletion apply to the whole weekly series. Approved
+            exceptions stay separate.
+          </small>
+        )}
+        <div className="row wrap">
+          {existing && (
+            <>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  if (confirm("Delete " + a.name + "?"))
+                    void run({ op: "remove", id: a.id });
+                }}
+              >
+                Delete
+              </Button>
+              <Button
+                onClick={() =>
+                  set({
+                    ...a,
+                    id: empty(a.date).id,
+                    skip: [],
+                    name: a.name + " copy",
+                  })
+                }
+              >
+                Duplicate
+              </Button>
+            </>
+          )}
+          <Button variant="primary" type="submit">
+            Save activity
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+export function Importer({ w, close, run, date }: Props & { date: string }) {
+  const [p, set] = useState<ReturnType<typeof preview>>();
+  return (
+    <Modal close={close} title="Import timetable">
+      <p>
+        Use yes or no for outdoor, flexible and weekly. Times use the school
+        timezone.
+      </p>
+      <a
+        className="link"
+        download="airbell.csv"
+        href={
+          "data:text/csv;charset=utf-8," + encodeURIComponent(template(date))
+        }
+      >
+        Download CSV template
+      </a>
+      <Field
+        label="Choose CSV"
+        type="file"
+        accept=".csv"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          set(
+            file
+              ? file.size > 200000
+                ? { items: [], errors: ["File exceeds 200 KB"] }
+                : preview(await file.text(), w)
+              : undefined,
+          );
+        }}
+      />
+      {p && (
+        <>
+          <h3>{p.items.length} valid activities</h3>
+          {p.errors.map((x, i) => (
+            <p className="error" key={i}>
+              {x}
+            </p>
+          ))}
+          {p.items.map((a) => (
+            <p key={a.id}>
+              {a.date} · {a.name} · {summary(a)}
+            </p>
+          ))}
+          <Button
+            variant="primary"
+            disabled={!!p.errors.length || !p.items.length}
+            onClick={() => run({ op: "save", items: p.items })}
+          >
+            Import activities
+          </Button>
+        </>
+      )}
+    </Modal>
+  );
+}
+type Place = {
+  name: string;
+  country: string;
+  admin1?: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+};
+export function Settings({
+  w,
+  run,
+  teachers = [],
+}: {
+  w?: Workspace;
+  run: Run;
+  teachers?: { name: string; id: string }[];
+}) {
+  const [s, set] = useState(w?.school || school),
+    [places, results] = useState<Place[]>(),
+    [teacher, change] = useState("");
+  const field = (
+    k: Exclude<keyof typeof s, "days">,
+    label: string,
+    type = "text",
+    required = true,
+  ) => (
+    <Field
+      label={label}
+      type={type}
+      step={type === "number" ? "any" : undefined}
+      required={required}
+      value={s[k]}
+      onChange={(e) =>
+        set({
+          ...s,
+          [k]: type === "number" ? e.target.valueAsNumber : e.target.value,
+        })
+      }
+    />
+  );
+  return (
+    <div className="panel settings">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run({ op: "profile", school: s });
+        }}
+      >
+        {field("name", "School name")}
+        <div className="row bottom">
+          {field("city", "Town or city")}
+          <Button
+            onClick={async () => {
+              try {
+                results(
+                  await (
+                    await fetch("/api/places?q=" + encodeURIComponent(s.city))
+                  ).json(),
+                );
+              } catch {
+                results([]);
+              }
+            }}
+          >
+            Find location
+          </Button>
+        </div>
+        {places &&
+          (!places.length ? (
+            <small>
+              No matches available. Enter coordinates and timezone below.
+            </small>
+          ) : (
+            places.map((p) => (
+              <Button
+                key={p.latitude + "," + p.longitude}
+                onClick={() => {
+                  set({
+                    ...s,
+                    city: p.name,
+                    zone: p.timezone,
+                    lat: p.latitude,
+                    lon: p.longitude,
+                  });
+                  results(undefined);
+                }}
+              >
+                {[p.name, p.admin1, p.country].filter(Boolean).join(", ")}
+              </Button>
+            ))
+          ))}
+        <div className="pair">
+          {field("lat", "Latitude", "number")}
+          {field("lon", "Longitude", "number")}
+        </div>
+        {field("zone", "Timezone (IANA)")}
+        <fieldset>
+          <legend>Teaching days</legend>
+          <div className="row wrap">
+            {Array.from({ length: 7 }, (_, j) => j + 1).map((i) => (
+              <Button
+                key={i}
+                aria-pressed={s.days.includes(i)}
+                variant={s.days.includes(i) ? "primary" : "outline"}
+                onClick={() =>
+                  set({
+                    ...s,
+                    days: s.days.includes(i)
+                      ? s.days.filter((x) => x !== i)
+                      : [...s.days, i].sort(),
+                  })
+                }
+              >
+                {day("2026-12-" + (20 + i)).toFormat("ccc")}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="pair">
+          {field("open", "Opening time", "time")}
+          {field("close", "Closing time", "time")}
+        </div>
+        {field(
+          "rooms",
+          "Suitable indoor spaces (comma separated)",
+          "text",
+          false,
+        )}
+        {field(
+          "limit",
+          "Review outdoor activities from US AQI (51–101)",
+          "number",
+        )}
+        {field(
+          "restriction",
+          "Active local restriction (pauses outdoor suggestions)",
+          "text",
+          false,
+        )}
+        <Button type="submit" variant="primary">
+          {w ? "Save settings" : "Create school"}
+        </Button>
+      </form>
+      {w && !w.demo && (
+        <>
+          <h3>Teachers</h3>
+          <p>
+            Confirm the account ID directly with the teacher before granting
+            access to schedules and decisions.
+          </p>
+          <Field
+            label="Teacher account ID"
+            value={teacher}
+            onChange={(e) => change(e.target.value)}
+          />
+          <Button
+            disabled={!teacher}
+            onClick={() => run({ op: "invite", id: teacher })}
+          >
+            Grant access
+          </Button>
+          {teachers.map((t) => (
+            <div key={t.id} className="row spread">
+              {t.name}
+              <Button onClick={() => run({ op: "revoke", id: t.id })}>
+                Remove access
+              </Button>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
