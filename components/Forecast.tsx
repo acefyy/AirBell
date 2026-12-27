@@ -12,17 +12,7 @@ import {
 import { DateTime } from "luxon";
 import { category, source } from "@/lib/engine";
 import { minutes, type School, type Forecast } from "@/lib/model";
-export function tone(q: number | null) {
-  return q === null
-    ? "unknown"
-    : q <= 50
-      ? "good"
-      : q <= 100
-        ? "moderate"
-        : q <= 150
-          ? "sensitive"
-          : "bad";
-}
+import {tone} from "@/lib/aqi-tone";
 export function ForecastChart({
   f,
   s,
@@ -72,18 +62,24 @@ export function ForecastChart({
                 data={data}
                 margin={{ top: 12, right: 22, bottom: 2, left: -18 }}
               >
-                <CartesianGrid vertical={false} stroke="#e5edf4" />
+                <CartesianGrid vertical={false} stroke="var(--edge)" />
                 <XAxis
+                  tick={{ fill: "var(--muted)" }}
                   dataKey="time"
                   axisLine={false}
                   tickLine={false}
                   fontSize={12}
                 />
-                <YAxis tickLine={false} axisLine={false} fontSize={12} />
+                <YAxis
+                  tick={{ fill: "var(--muted)" }}
+                  tickLine={false}
+                  axisLine={false}
+                  fontSize={12}
+                />
                 <Tooltip />
                 <ReferenceLine
                   y={s.limit}
-                  stroke="#b36a26"
+                  stroke="var(--ink)"
                   strokeDasharray="5 4"
                   ifOverflow="extendDomain"
                 />
@@ -91,8 +87,8 @@ export function ForecastChart({
                   type="linear"
                   dataKey="aqi"
                   name="US AQI"
-                  stroke="#1462e6"
-                  fill="#e3f0ff"
+                  stroke="var(--blue)"
+                  fill="var(--sky)"
                   strokeWidth={2.5}
                   dot={{ r: 3 }}
                   isAnimationActive={false}

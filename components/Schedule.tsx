@@ -19,7 +19,7 @@ import {
   impact,
   signature,
 } from "@/lib/engine";
-import { tone } from "./Forecast";
+import { tone } from "@/lib/aqi-tone";
 import { Button } from "./ui";
 import type { Run } from "./Forms";
 export type ScheduleProps = {
@@ -212,7 +212,12 @@ export function Review({
           <div className="line row spread" key={h.id}>
             <div>
               <b>
-                {h.before.name} · {h.status}
+                {h.before.name} ·{" "}
+                <span
+                  className={h.status === "Approved" ? "approved" : undefined}
+                >
+                  {h.status}
+                </span>
               </b>
               <small>
                 {h.before.date} · {h.action} · {h.reason}
@@ -257,7 +262,7 @@ export function Impact({ w, f, date }: ScheduleProps) {
             <div
               style={{
                 width: (n / Math.max(1, ...totals)) * 100 + "%",
-                background: i ? "#168679" : "#de8051",
+                background: i ? "var(--teal)" : "var(--muted)",
               }}
             />
           </div>

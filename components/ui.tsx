@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
@@ -37,8 +38,14 @@ export function Button({
 export function Brand() {
   return (
     <Link href="/" className="brand">
-      <span />
-      AirBell
+      <Image
+        src="/mark.svg"
+        alt="AirBell"
+        width={144}
+        height={40}
+        unoptimized
+        loading="eager"
+      />
     </Link>
   );
 }

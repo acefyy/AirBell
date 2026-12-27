@@ -2,11 +2,12 @@
 import { useState } from "react";
 import { source, applied } from "@/lib/engine";
 import { today, type Notice, type Workspace } from "@/lib/model";
-import { Button, Field, Modal } from "./ui";
+import { Brand, Button, Field, Modal } from "./ui";
 import type { Run } from "./Forms";
 export function PublicNotice({ n }: { n: Notice }) {
   return (
     <div className="paper">
+      <Brand />
       <small>
         {n.demo ? "Fictional school demo · " : ""}
         {n.school} · {n.date}

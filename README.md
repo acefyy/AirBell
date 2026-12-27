@@ -52,3 +52,5 @@ With a disposable server running on localhost port 3000, run `npm run browser` a
 ## Credits
 
 OpenAI Codex assisted with implementation, interface design, original SVG artwork, tests and documentation. The deterministic planner makes no runtime AI calls. Schedules and forecasts in demo mode are synthetic. Dependencies and versions are listed in package.json and package-lock.json. Main libraries include Next.js, React, TypeScript, Tailwind CSS, Radix, class-variance-authority, Lucide, Recharts, Better Auth, Drizzle, pg, PGlite, Zod, Papa Parse and Luxon. The button adapts [shadcn/ui](https://ui.shadcn.com/) under the included MIT license.
+
+The supplied AirBell Breeze Bell 1.1 kit provides the wordmark and web icons. Inter, Manrope, Caveat and Instrument Serif are self-hosted via Fontsource under the SIL Open Font License. The morning and afternoon schoolyard panoramas are original AI-generated illustrations. The interactive landing page uses the same fictional timetable and forecast as the demo.

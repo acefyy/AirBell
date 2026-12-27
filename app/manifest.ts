@@ -5,12 +5,20 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "AirBell",
     display: "standalone",
     start_url: "/",
-    background_color: "#ffffff",
-    theme_color: "#105eda",
-    icons: [192, 512].map((n) => ({
-      src: "/bell" + n + ".png",
-      sizes: n + "x" + n,
-      type: "image/png",
-    })),
+    background_color: "#f8fafc",
+    theme_color: "#2563eb",
+    icons: [
+      ...[192, 512].map((n) => ({
+        src: "/bell" + n + ".png",
+        sizes: n + "x" + n,
+        type: "image/png",
+      })),
+      {
+        src: "/maskable-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
+      },
+    ],
   };
 }

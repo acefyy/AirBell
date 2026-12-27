@@ -35,6 +35,43 @@ async function snap(name, width = 1440) {
 try {
   await p.goto(base);
   for (const n of [320, 390, 768, 1024, 1440]) await snap("home", n);
+  await click("Apply Morning assembly change");
+  await see("30 fewer min");
+  await click("Undo Morning assembly change");
+  await click("After");
+  await see("75 fewer min");
+  const preview = p.locator("#preview");
+  assert.match(await preview.innerText(), /Main hall/);
+  assert.match(await preview.innerText(), /88 AQI/);
+  await click("Before");
+  assert.match(await preview.innerText(), /164 AQI/);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await click("Open menu");
+  await p
+    .getByRole("navigation")
+    .getByRole("link", { name: "How it works" })
+    .click();
+  await p.waitForURL("**/#how");
+  await see("Hourly air quality");
+  await click("8:00 AM, 164 AQI");
+  await see("Review outdoor activities.");
+  await p.keyboard.press("ArrowRight");
+  await see("9:00 AM · 142 AQI");
+  await click("Next step");
+  await click("Approve example");
+  await click("Undo approval");
+  await click("Previous step");
+  await see("Hourly air quality");
+  await p.getByRole("button", { name: /Choose a better time/ }).click();
+  await see("The field is free");
+  await p.getByRole("button", { name: /Tell families/ }).click();
+  await see("Change to Grade 6 PE");
+  await click("Copy notice");
+  await see("Copied");
+  await p.locator("summary").first().click();
+  await see("AirBell uses hourly US AQI");
+  await p.getByRole("link", { name: "Back to top" }).click();
+  await p.waitForURL("**/#top");
   await p.getByText("Try demo").click();
   await see("Outdoor activities");
   for (const n of [320, 390, 768, 1024, 1440]) await snap("overview", n);
