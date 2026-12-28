@@ -7,3 +7,10 @@ node_modules
 next-env.d.ts
 *.log
 screens/
+
+# Local workspace instructions and planning notes
+AGENTS.md
+.cursor/
+.codex/
+/spec.txt
+/spec.text
