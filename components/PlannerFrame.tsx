@@ -33,14 +33,8 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@/components/base/segmented-control/segmented-control";
-import {
-  day,
-  on,
-  today,
-  shift,
-  type Workspace,
-  type Activity,
-} from "@/lib/model";
+import { day, on, today, type Workspace, type Activity } from "@/lib/model";
+import { stepCalendarDate, type CalendarView } from "@/lib/calendar";
 const nav = [
   ["Overview", RiLayoutGridLine],
   ["Timetable", RiCalendar2Line],
@@ -51,6 +45,11 @@ const nav = [
   ["Settings", RiSettings3Line],
 ] as const;
 export type Page = (typeof nav)[number][0];
+const calendarViews = {
+  month: "Month",
+  week: "Week",
+  day: "Day",
+} satisfies Record<CalendarView, string>;
 
 type FrameProps = {
   w: Workspace;
@@ -59,11 +58,11 @@ type FrameProps = {
   date: string;
   page: Page;
   count: number;
-  weekly: boolean;
+  calendarView: CalendarView;
   busy: boolean;
   go: (d: string) => void;
   navigate: (p: Page) => void;
-  week: (weekly: boolean) => void;
+  changeCalendarView: (view: CalendarView) => void;
   exit: () => void;
   refresh: () => void;
   add: () => void;
@@ -78,11 +77,11 @@ export function PlannerFrame({
   date,
   page,
   count,
-  weekly,
+  calendarView,
   busy,
   go,
   navigate,
-  week,
+  changeCalendarView,
   exit,
   refresh,
   add,
@@ -94,8 +93,9 @@ export function PlannerFrame({
   const [search, openSearch] = useState(false);
   const calendar = page === "Timetable";
   const dated = page !== "Settings";
-  const step = () =>
-    calendar && weekly && matchMedia("(min-width: 901px)").matches ? 7 : 1;
+  const dateStep = calendar ? calendarView : "day";
+  const move = (direction: -1 | 1) =>
+    go(stepCalendarDate(date, dateStep, direction));
   const now = today(w.school, w.demo);
   const items = nav
     .filter(
@@ -233,7 +233,8 @@ export function PlannerFrame({
                 aria-label="Previous"
                 icon={RiArrowLeftSLine}
                 variant="secondary"
-                onClick={() => go(shift(date, -step()))}
+                title={`Previous ${dateStep}`}
+                onClick={() => move(-1)}
               />
               <DatePicker
                 aria-label="Selected date"
@@ -246,7 +247,8 @@ export function PlannerFrame({
                 aria-label="Next"
                 icon={RiArrowRightSLine}
                 variant="secondary"
-                onClick={() => go(shift(date, step()))}
+                title={`Next ${dateStep}`}
+                onClick={() => move(1)}
               />
               {date !== now && (
                 <Button variant="ghost" onClick={() => go(now)}>
@@ -257,18 +259,21 @@ export function PlannerFrame({
             <div className="flex flex-wrap items-center gap-2">
               {calendar && (
                 <>
-                  <div className="switch">
-                    <SegmentedControl
-                      aria-label="Timetable view"
-                      selectedKeys={[weekly ? "week" : "day"]}
-                      onSelectionChange={(keys) => week(keys.has("week"))}
-                    >
-                      <SegmentedControlItem id="day">Day</SegmentedControlItem>
-                      <SegmentedControlItem id="week">
-                        Week
+                  <SegmentedControl
+                    aria-label="Timetable view"
+                    selectedKeys={[calendarView]}
+                    onSelectionChange={(keys) => {
+                      const key = [...keys][0];
+                      if (key && Object.hasOwn(calendarViews, key))
+                        changeCalendarView(key as CalendarView);
+                    }}
+                  >
+                    {Object.entries(calendarViews).map(([id, label]) => (
+                      <SegmentedControlItem key={id} id={id}>
+                        {label}
                       </SegmentedControlItem>
-                    </SegmentedControl>
-                  </div>
+                    ))}
+                  </SegmentedControl>
                   <Button
                     variant="secondary"
                     leadingIcon={RiUpload2Line}

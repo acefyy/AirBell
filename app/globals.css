@@ -448,18 +448,6 @@
   .paper p {
     font-size: 17px;
   }
-  .mobileAgenda {
-    display: none;
-  }
-  @media (max-width: 900px) {
-    .week,
-    .switch {
-      display: none;
-    }
-    .mobileAgenda {
-      display: block;
-    }
-  }
   @media (max-width: 620px) {
     .brand img {
       width: 116px;

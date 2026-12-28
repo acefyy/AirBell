@@ -129,9 +129,22 @@ try {
     .getByRole("dialog")
     .getByRole("button", { name: "Timetable" })
     .click();
+  await p.getByRole("heading", { name: "December 2026" }).waitFor();
+  await p.getByRole("button", { name: "See 6 activities on Monday, December 28, 2026" }).click();
+  await p.getByRole("dialog", { name: "Activities" }).waitFor();
+  await p.keyboard.press("Escape");
+  await p.getByRole("dialog").waitFor({ state: "hidden" });
+  await p.getByRole("button", { name: "Select Tuesday, December 29, 2026" }).click();
+  await p.getByRole("heading", { name: "Tuesday, December 29" }).waitFor();
+  await click("Add for this day");
+  assert.equal(await p.getByLabel("First date", { exact: true }).inputValue(), "2026-12-29");
+  await p.keyboard.press("Escape");
+  await p.getByRole("dialog").waitFor({ state: "hidden" });
+  await click("Open day agenda");
   await see("Daily agenda");
   await click("Menu");
   await p.getByRole("dialog").getByRole("button", { name: "Overview" }).click();
+  await click("Demo day");
   await p.getByText("PM₁₀", { exact: true }).click();
   await see("Hourly concentration");
   await p.getByText("US AQI", { exact: true }).click();
@@ -168,15 +181,91 @@ try {
   await p.keyboard.press("Escape");
   await p.getByRole("dialog").waitFor({ state: "hidden" });
   await click("Timetable");
-  for (const n of [320, 390, 768, 1024, 1440]) await snap("week", n);
+  const views = p.getByRole("radiogroup", { name: "Timetable view" });
+  const view = (name) => views.getByRole("radio", { name, exact: true }).click();
   const filters = p.getByRole("radiogroup", { name: "Show activities" });
+  const filter = (name) => filters.getByRole("radio", { name, exact: true }).click();
+  await view("Month");
+  for (const n of [320, 390, 768, 1024, 1440]) await snap("month", n);
+  const month = (name) => p.getByRole("table", { name, exact: true });
+  assert.equal(await month("December 2026").getByRole("columnheader").count(), 7);
+  assert.equal(await month("December 2026").getByRole("cell").count(), 35);
+  assert.equal(await month("December 2026").locator("[data-adjacent]").count(), 4);
+  const dateCell = (table, date) => month(table).getByRole("cell").filter({
+    has: p.getByRole("button", { name: `Select ${date}`, exact: true }),
+  });
+  const dec28 = dateCell("December 2026", "Monday, December 28, 2026");
+  await filter("Indoor");
+  await dec28.getByRole("button", { name: /Science lab.*Indoor/ }).waitFor();
+  assert.equal(await dec28.getByRole("button", { name: /Morning assembly/ }).count(), 0);
+  assert.equal(await dec28.getByRole("button", { name: /more activities/ }).count(), 0);
+  await filter("Outdoor");
+  await dec28.getByRole("button", { name: /^\+2 more activities/ }).click();
+  const list = p.getByRole("dialog", { name: "Activities" });
+  assert.equal(await list.locator(".month-event").count(), 4);
+  await p.keyboard.press("Escape");
+  await list.waitFor({ state: "hidden" });
+  await filter("Needs review");
+  await dec28.getByRole("button", { name: /Morning assembly.*Needs review/ }).waitFor();
+  assert.equal(await dec28.getByRole("button", { name: /Science lab/ }).count(), 0);
+  await filter("All");
+  await click("Previous");
+  await month("November 2026").waitFor();
+  await see("No activities scheduled this month.");
+  await click("Next");
+  await month("December 2026").waitFor();
+  await click("Dec 28, 2026");
+  await calendar.waitFor();
+  await p.waitForTimeout(350);
+  await calendar.getByText("31", { exact: true }).click();
+  await click("Apply");
+  await p.getByRole("button", { name: "Dec 31, 2026", exact: true }).waitFor();
+  await click("Next");
+  await month("January 2027").waitFor();
+  await p.getByRole("button", { name: "Jan 31, 2027", exact: true }).waitFor();
+  const jan4 = dateCell("January 2027", "Monday, January 4, 2027");
+  await jan4.getByRole("button", { name: "Add activity for Monday, January 4, 2027" }).click();
+  assert.equal(await p.getByLabel("First date", { exact: true }).inputValue(), "2027-01-04");
+  await p.keyboard.press("Escape");
+  await p.getByRole("dialog").waitFor({ state: "hidden" });
+  const overflow = jan4.getByRole("button", { name: /^\+4 more activities/ });
+  await overflow.focus();
+  await p.keyboard.press("Enter");
+  await list.waitFor();
+  assert.equal(await list.locator(".month-event").count(), 6);
+  await p.waitForFunction(() => document.activeElement?.closest('[role="dialog"]'));
+  await p.keyboard.press("Escape");
+  await list.waitFor({ state: "hidden" });
+  assert.ok(await overflow.evaluate((button) => document.activeElement === button));
+  await overflow.click();
+  await list.getByRole("button", { name: /Football practice.*Unknown AQI/ }).click();
+  const details = p.getByRole("dialog", { name: "Football practice" });
+  assert.match(await details.innerText(), /Weekly on Monday/);
+  assert.match(await details.innerText(), /Unknown AQI · Needs review/);
+  assert.match(await details.innerText(), /Simulated forecast/);
+  await details.getByRole("button", { name: "Edit activity" }).click();
+  assert.equal(await p.getByLabel("First date", { exact: true }).inputValue(), "2026-12-28");
+  await p.getByLabel("Activity name", { exact: true }).fill("Football skills practice");
+  await click("Save activity");
+  await p.getByRole("dialog").waitFor({ state: "hidden" });
+  await overflow.click();
+  await list.getByRole("button", { name: /Football skills practice/ }).waitFor();
+  await p.keyboard.press("Escape");
+  await list.waitFor({ state: "hidden" });
+  await click("Demo day");
+  await dec28.getByRole("button", { name: /^\+4 more activities/ }).click();
+  await list.getByRole("button", { name: /Football skills practice/ }).waitFor();
+  await p.keyboard.press("Escape");
+  await list.waitFor({ state: "hidden" });
+  await view("Week");
+  for (const n of [320, 390, 768, 1024, 1440]) await snap("week", n);
   for (const [label, count] of [
     ["Needs review", 13],
     ["Indoor", 10],
     ["Outdoor", 20],
     ["All", 30],
   ]) {
-    await filters.getByRole("radio", { name: label, exact: true }).click();
+    await filter(label);
     assert.equal(await p.locator(".calendarColumn .lesson").count(), count);
   }
   await p
@@ -185,7 +274,7 @@ try {
   await see("Daily agenda");
   await see("Dec 29, 2026");
   await click("Demo day");
-  await p.getByText("Week", { exact: true }).first().click();
+  await view("Week");
   await click("Add activity");
   await p.getByLabel("Activity name", { exact: true }).fill("New event");
   await click("Save activity");

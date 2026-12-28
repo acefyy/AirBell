@@ -12,6 +12,8 @@ import {
 import { DailyBrief } from "@/components/DailyBrief";
 import { DayPlan } from "@/components/DayPlan";
 import { Overview } from "@/components/Overview";
+import { Month } from "@/components/Month";
+import type { CalendarView } from "@/lib/calendar";
 import { Brand, Button } from "@/components/ui";
 import { Account } from "@/components/Account";
 import { Settings, Editor, Importer } from "@/components/Forms";
@@ -99,7 +101,7 @@ function Planner({
     [upload, importing] = useState(false),
     [busy, wait] = useState(false),
     [copiedAccount, setCopiedAccount] = useState(false),
-    [weekly, week] = useState(true),
+    [calendarView, changeCalendarView] = useState<CalendarView>("month"),
     [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>("all");
   const started = useRef<"read" | "demo" | null>(null);
   usePageReady((data !== undefined && !demo) || !!error);
@@ -288,6 +290,10 @@ function Planner({
     });
   };
   const calendar = visiblePage === "Timetable";
+  const openDay = (d: string) => {
+    go(d);
+    changeCalendarView("day");
+  };
   const current = applied(w);
   const approved = current.filter((h) => h.before.date === date);
   const outdated = w.notices.some(
@@ -309,11 +315,11 @@ function Planner({
           date,
           page: visiblePage,
           count,
-          weekly,
+          calendarView,
           busy,
           go,
           navigate,
-          week,
+          changeCalendarView,
           exit,
         }}
         account={data.email}
@@ -404,20 +410,26 @@ function Planner({
               filter={scheduleFilter}
               change={setScheduleFilter}
             />
-            {weekly && (
+            {calendarView === "month" && (
+              <Month
+                {...props}
+                filter={scheduleFilter}
+                add={addActivity}
+                select={go}
+                openDay={openDay}
+              />
+            )}
+            {calendarView === "week" && (
               <Week
                 {...props}
                 filter={scheduleFilter}
                 add={addActivity}
-                openDay={(d) => {
-                  go(d);
-                  week(false);
-                }}
+                openDay={openDay}
               />
             )}
-            <div className={weekly ? "mobileAgenda" : ""}>
+            {calendarView === "day" && (
               <Agenda {...props} filter={scheduleFilter} />
-            </div>
+            )}
           </>
         )}
         {visiblePage === "Review" && <Review {...props} run={run} />}

@@ -107,7 +107,7 @@ export function ScheduleFilterControl({
     </SegmentedControl>
   );
 }
-function filtered(
+export function filterActivities(
   activities: Activity[],
   filter: ScheduleFilter,
   w: Workspace,
@@ -129,7 +129,12 @@ export function Agenda({
   outside = false,
   filter = "all",
 }: ScheduleProps & { outside?: boolean; filter?: ScheduleFilter }) {
-  const items = filtered(on(w.items, date), outside ? "outdoor" : filter, w, f);
+  const items = filterActivities(
+    on(w.items, date),
+    outside ? "outdoor" : filter,
+    w,
+    f,
+  );
   return (
     <div className="panel">
       <div className="row spread wrap">
@@ -213,7 +218,7 @@ export function Week({
   for (let t = start; t < end; t += 60) times.push(t);
   const height = (end - start) * pixelsPerMinute;
   const columns = days.map((d) => {
-    const events = filtered(on(w.items, d), filter, w, f);
+    const events = filterActivities(on(w.items, d), filter, w, f);
     const placed = placeEvents(events);
     const lanes = Math.max(1, ...placed.map((event) => event.columns));
     return { d, placed, width: Math.max(156, lanes * 116) };
