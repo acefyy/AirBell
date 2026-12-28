@@ -5,6 +5,7 @@ import {
   clock,
   on,
   type Activity,
+  type Notice,
   type Forecast,
   type School,
   type Workspace,
@@ -32,7 +33,7 @@ export const summary = (a: Activity) =>
   " · " +
   (a.outdoor ? "Outside · " + a.intensity : "Inside") +
   (a.room ? " · " + a.room : "");
-export function conflict(a: Activity, items: Activity[], s: School) {
+function calendarIssue(a: Pick<Activity, "date" | "start" | "end">, s: School) {
   if (
     !s.days.includes(day(a.date).weekday) ||
     a.start < s.open ||
@@ -48,6 +49,11 @@ export function conflict(a: Activity, items: Activity[], s: School) {
     )
       return "Invalid or ambiguous local time";
   }
+  return "";
+}
+export function conflict(a: Activity, items: Activity[], s: School) {
+  const issue = calendarIssue(a, s);
+  if (issue) return issue;
   const match = (x: string, y: string) =>
     x.trim().toLowerCase() === y.trim().toLowerCase();
   for (const b of items) {
@@ -73,7 +79,11 @@ export function conflict(a: Activity, items: Activity[], s: School) {
   }
   return "";
 }
-export function measure(a: Activity, s: School, f: Forecast) {
+export function measure(
+  a: Pick<Activity, "date" | "start" | "end" | "outdoor">,
+  s: School,
+  f: Forecast,
+) {
   const stamp = (time: string) =>
     DateTime.fromISO(a.date + "T" + time, { zone: s.zone }).toMillis();
   const start = stamp(a.start),
@@ -96,6 +106,48 @@ export function measure(a: Activity, s: School, f: Forecast) {
     missing: a.outdoor ? missing : 0,
   };
 }
+// The day planner and the new activity picker use the same coverage and
+// calendar rules. Existing lessons prefer the smallest change of time.
+export function* freeSlots(
+  date: string,
+  duration: number,
+  w: Workspace,
+  f: Forecast,
+  moving?: Activity,
+) {
+  const s = w.school;
+  if (
+    duration <= 0 ||
+    !f.hours.length ||
+    s.restriction ||
+    !s.days.includes(day(date).weekday)
+  )
+    return;
+  const busy = on(w.items, date).filter((a) => a.id !== moving?.id);
+  const starts: number[] = [];
+  for (let t = minutes(s.open); t + duration <= minutes(s.close); t += 5)
+    starts.push(t);
+  if (moving) {
+    const distance = (t: number) => Math.abs(t - minutes(moving.start));
+    starts.sort((a, b) => distance(a) - distance(b));
+  }
+  const now = Date.now();
+  for (const t of starts) {
+    const start = clock(t),
+      end = clock(t + duration);
+    if (busy.some((x) => x.start < end && x.end > start)) continue;
+    if (
+      !f.demo &&
+      DateTime.fromISO(date + "T" + start, { zone: s.zone }).toMillis() <= now
+    )
+      continue;
+    const slot = { date, start, end, outdoor: true };
+    const peak = measure(slot, s, f).peak;
+    if (peak !== null && peak < s.limit && !calendarIssue(slot, s))
+      yield { start, end, peak };
+  }
+}
+
 export function plan(a: Activity, w: Workspace, f: Forecast) {
   const s = w.school;
   const { peak, risk, missing } = measure(a, s, f);
@@ -135,21 +187,18 @@ export function plan(a: Activity, w: Workspace, f: Forecast) {
   }
   if (a.flexible) {
     const duration = minutes(a.end) - minutes(a.start);
-    const busy = on(w.items, a.date).filter((b) => b.id !== a.id);
-    const slots: number[] = [];
-    for (let i = minutes(s.open); i + duration <= minutes(s.close); i += 5)
-      slots.push(i);
-    const distance = (t: number) => Math.abs(t - minutes(a.start));
-    for (const i of slots.sort((x, y) => distance(x) - distance(y))) {
-      const b = { ...base, start: clock(i), end: clock(i + duration) };
-      if (busy.some((x) => x.start < b.end && x.end > b.start)) continue;
-      const next = measure(b, s, f).peak;
-      if (next !== null && next < s.limit && !conflict(b, w.items, s))
-        return result(
-          "Reschedule",
-          why + "Nearest free interval with full coverage, peak " + next + ".",
-          b,
-        );
+    for (const { start, end, peak: next } of freeSlots(
+      a.date,
+      duration,
+      w,
+      f,
+      base,
+    )) {
+      return result(
+        "Reschedule",
+        why + "Nearest free interval with full coverage, peak " + next + ".",
+        { ...base, start, end },
+      );
     }
   }
   if (peak <= 150 && a.intensity !== "Light")
@@ -199,6 +248,12 @@ export function applied(w: Workspace) {
             ([k, v]) => String(v) === String(h.after![k as keyof Activity]),
           ),
       ),
+  );
+}
+export function outdatedNotice(n: Notice, current: ReturnType<typeof applied>) {
+  return (
+    !n.decisions?.length ||
+    n.decisions.some((id) => !current.some((h) => h.id === id))
   );
 }
 export function impact(w: Workspace, f: Forecast, date: string) {

@@ -407,8 +407,7 @@
 .stepList {
   margin-top: 32px;
 }
-.stepList > div,
-.questions details {
+.stepList > div {
   border-top: 1px solid var(--edge);
 }
 .stepList button,
@@ -548,7 +547,6 @@
 }
 .answers {
   align-items: start;
-  border-top: 1px solid var(--edge);
 }
 .questions summary {
   cursor: pointer;
@@ -753,9 +751,7 @@
   .answers br {
     display: none;
   }
-  .answers em:before {
-    content: " ";
-  }
+
 }
 @media (max-width: 660px) {
   .topbar {

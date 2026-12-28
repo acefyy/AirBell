@@ -1,4 +1,5 @@
 "use client";
+import { FlightLink } from "@/components/PageFlight";
 import { useState, useRef, useEffect } from "react";
 import {
   ArrowRight,
@@ -20,7 +21,7 @@ import {
   MapPin,
 } from "lucide-react";
 import type { LandingExample } from "@/lib/landing-example";
-import { Glide, PromptArrow } from "./Paper";
+import { Glide, PromptArrow, SchoolBell } from "./Paper";
 import { tone } from "@/lib/aqi-tone";
 
 function useOnView() {
@@ -87,9 +88,9 @@ export function MenuLinks() {
             {title}
           </a>
         ))}
-        <a className="joinSchool" href="/planner?signup">
+        <FlightLink className="joinSchool" href="/planner?signup">
           Get started <ArrowRight />
-        </a>
+        </FlightLink>
       </div>
     </nav>
   );
@@ -383,7 +384,7 @@ export function Walkthrough({ example }: { example: LandingExample }) {
         <h2 id="howTitle">
           From forecast to
           <br />
-          <em>first bell.</em>
+          <em>first bell.</em><SchoolBell key={stage}/>
         </h2>
         <div className="stepList">
           {steps.map(({ title, body }, i) => (
@@ -410,6 +411,7 @@ export function Walkthrough({ example }: { example: LandingExample }) {
         id="stage"
         ref={ref}
         className="stage"
+        data-step={stage}
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
             e.preventDefault();

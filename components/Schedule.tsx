@@ -1,5 +1,20 @@
 "use client";
-import { Sun, Building2, ArrowRight } from "lucide-react";
+import {
+  RiSunLine,
+  RiBuildingLine,
+  RiArrowRightLine,
+  RiCheckLine,
+  RiArrowGoBackLine,
+  RiCalendarCheckLine,
+  RiTimeLine,
+  RiHome4Line,
+  RiCalendarScheduleLine,
+} from "@remixicon/react";
+import { DayPlanButton } from "./DayPlan";
+import { ProgressTrack } from "@/components/base/progress/progress";
+import { StatCards } from "@/components/application/dashboard/stat-cards";
+import { Chip } from "@/components/base/badges/chip";
+import { cx } from "@/utils/cx";
 import {
   day,
   on,
@@ -35,7 +50,7 @@ export function pending(w: Workspace, f: Forecast, d: string) {
 function Tag({ a, w, f }: { a: Activity; w: Workspace; f: Forecast }) {
   const { peak, risk } = measure(a, w.school, f);
   return a.outdoor ? (
-    <span className={"tag " + tone(peak)}>
+    <span className={cx("tag", tone(peak))}>
       {peak === null ? "Unknown" : peak + " AQI"}
       {risk || peak === null || w.school.restriction
         ? needsReview(a, w, f)
@@ -45,7 +60,7 @@ function Tag({ a, w, f }: { a: Activity; w: Workspace; f: Forecast }) {
     </span>
   ) : (
     <span className="muted row">
-      <Building2 /> Inside
+      <RiBuildingLine className="size-4" aria-hidden /> Inside
     </span>
   );
 }
@@ -96,7 +111,7 @@ export function Week({ w, f, date, edit, review }: ScheduleProps) {
       <span />
       {days.map((d) => (
         <button
-          className={"day " + (d === date ? "chosen" : "")}
+          className={cx("day", d === date && "chosen")}
           key={d}
           onClick={() => review(d)}
         >
@@ -114,10 +129,10 @@ export function Week({ w, f, date, edit, review }: ScheduleProps) {
                 .map((a) => (
                   <button
                     key={a.id}
-                    className={
-                      "lesson " +
-                      (a.outdoor ? tone(measure(a, w.school, f).peak) : "")
-                    }
+                    className={cx(
+                      "lesson",
+                      a.outdoor && tone(measure(a, w.school, f).peak),
+                    )}
                     onClick={() => edit(a)}
                   >
                     <b>{a.name}</b>
@@ -143,11 +158,24 @@ export function Review({
   date,
   run,
   edit,
-}: ScheduleProps & { run: Run }) {
+  openPlan,
+}: ScheduleProps & { run: Run; openPlan: () => void }) {
   const list = pending(w, f, date);
   return (
     <>
-      <h2>{list.length} awaiting review</h2>
+      <div className="row spread wrap">
+        <div className="flex items-center gap-2">
+          <h2>Awaiting review</h2>
+          <Chip color={list.length ? "orange" : "neutral"}>{list.length}</Chip>
+        </div>
+        {list.length > 1 && <DayPlanButton open={openPlan} />}
+      </div>
+      {list.length > 1 && (
+        <p>
+          These options are calculated individually. Preview the day plan to
+          coordinate times and rooms across activities.
+        </p>
+      )}
       {list.map((a) => {
         const p = plan(a, w, f);
         const submit = (accept: boolean) =>
@@ -156,7 +184,7 @@ export function Review({
           <section key={a.id} className="panel">
             <div className="row spread wrap">
               <h2 className="row">
-                <Sun />
+                <RiSunLine className="size-5 text-accent-600" aria-hidden />
                 {a.name}
               </h2>
               <Tag {...{ w, f, a }} />
@@ -167,7 +195,10 @@ export function Review({
                 <small>Original · {date}</small>
                 {summary(a)}
               </div>
-              <ArrowRight />
+              <RiArrowRightLine
+                className="size-5 text-foreground-icon-secondary"
+                aria-hidden
+              />
               <div>
                 <small>{p.action}</small>
                 <b>{p.after ? summary(p.after) : "Staff decision needed"}</b>
@@ -184,7 +215,11 @@ export function Review({
             </small>
             <div className="row wrap">
               {p.after ? (
-                <Button variant="primary" onClick={() => submit(true)}>
+                <Button
+                  variant="primary"
+                  leadingIcon={RiCheckLine}
+                  onClick={() => submit(true)}
+                >
                   Approve change
                 </Button>
               ) : (
@@ -230,7 +265,10 @@ export function Review({
               )}
             </div>
             {h.status !== "Undone" && (
-              <Button onClick={() => run({ op: "undo", id: h.id })}>
+              <Button
+                leadingIcon={RiArrowGoBackLine}
+                onClick={() => run({ op: "undo", id: h.id })}
+              >
                 Undo
               </Button>
             )}
@@ -249,47 +287,83 @@ export function Impact({ w, f, date }: ScheduleProps) {
     .filter((h) => h.action !== "Reduce intensity")
     .reduce((n, h) => n + minutes(h.before.end) - minutes(h.before.start), 0);
   return (
-    <section className="panel">
-      <h2>Modeled schedule impact</h2>
-      <p>Outdoor minutes at or above the review threshold</p>
-      {totals.map((n, i) => (
-        <div key={i}>
-          <div className="row spread">
-            <b>{i ? "After approval" : "Original"}</b>
-            <b>{n} min</b>
+    <>
+      <StatCards
+        stats={[
+          {
+            icon: RiCalendarCheckLine,
+            label: "Reviewed",
+            value: String(active.length),
+            caption: "total",
+            color: "neutral",
+          },
+          {
+            icon: RiCalendarScheduleLine,
+            label: "Rescheduled",
+            value: String(
+              approved.filter((h) => h.action === "Reschedule").length,
+            ),
+            caption: "approved",
+            color: "blue",
+          },
+          {
+            icon: RiHome4Line,
+            label: "Moved indoors",
+            value: String(
+              approved.filter((h) => h.action === "Move indoors").length,
+            ),
+            caption: "approved",
+            color: "blue",
+          },
+          {
+            icon: RiTimeLine,
+            label: "Time preserved",
+            value: String(preserved),
+            caption: "min",
+            color: "neutral",
+          },
+        ]}
+      />
+      <section className="panel">
+        <h2>Modeled schedule impact</h2>
+        <p>Outdoor minutes at or above the review threshold</p>
+        {totals.map((n, i) => (
+          <div key={i}>
+            <div className="row spread">
+              <b>{i ? "After approval" : "Original"}</b>
+              <b>{n} min</b>
+            </div>
+            <div className="mt-2">
+              <ProgressTrack
+                size="lg"
+                percentage={(n / Math.max(1, ...totals)) * 100}
+                className={
+                  i ? "text-accent-500" : "text-foreground-icon-secondary"
+                }
+              />
+            </div>
           </div>
-          <div className="bar">
-            <div
-              style={{
-                width: (n / Math.max(1, ...totals)) * 100 + "%",
-                background: i ? "var(--teal)" : "var(--muted)",
-              }}
-            />
+        ))}
+        <p>
+          {preserved} activity minutes preserved through a move indoors or a
+          change of time.
+        </p>
+        {Object.entries({
+          "Missing data before": originalMissing,
+          "Missing data after": missing,
+        }).map(([k, v]) => (
+          <div className="line row spread" key={k}>
+            {k}
+            <b>{v}</b>
           </div>
-        </div>
-      ))}
-      <p>
-        {preserved} activity minutes preserved through a move indoors or a
-        change of time.
-      </p>
-      {Object.entries({
-        Reviewed: active.length,
-        Rescheduled: approved.filter((h) => h.action === "Reschedule").length,
-        "Moved indoors": approved.filter((h) => h.action === "Move indoors")
-          .length,
-        "Missing data before": originalMissing,
-        "Missing data after": missing,
-      }).map(([k, v]) => (
-        <div className="line row spread" key={k}>
-          {k}
-          <b>{v}</b>
-        </div>
-      ))}
-      <small>
-        Both schedules use the same displayed forecast and school policy. Manual
-        edits appear on both sides. Unknown intervals are excluded. Minutes
-        count per activity and do not measure exposure or health outcomes.
-      </small>
-    </section>
+        ))}
+        <small>
+          Both schedules use the same displayed forecast and school policy.
+          Manual edits appear on both sides. Unknown intervals are excluded.
+          Minutes count per activity and do not measure exposure or health
+          outcomes.
+        </small>
+      </section>
+    </>
   );
 }

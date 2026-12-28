@@ -4,7 +4,8 @@ import { database } from "@/db";
 import { schools, members, user, publications } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { activity, profile, seed, today, type Workspace } from "@/lib/model";
-import { conflict, decide, undo, applied } from "@/lib/engine";
+import { conflict, decide, undo, applied, outdatedNotice } from "@/lib/engine";
+import { approveDay } from "@/lib/day-plan";
 import { forecast } from "@/lib/forecast";
 import { authorize } from "@/lib/access";
 import { z } from "zod";
@@ -14,6 +15,14 @@ const command = z.discriminatedUnion("op", [
   z.object({ op: z.literal("profile"), school: profile }),
   z.object({ op: z.literal("save"), items: z.array(activity).min(1).max(200) }),
   z.object({ op: z.enum(["remove", "undo", "publish", "withdraw"]), id }),
+  z.object({
+    op: z.literal("approveDay"),
+    date: z.iso.date(),
+    choices: z
+      .array(z.object({ id, preview: z.string().max(5000) }))
+      .min(1)
+      .max(200),
+  }),
   z.object({
     op: z.literal("decide"),
     id,
@@ -66,7 +75,8 @@ export async function POST(r: Request) {
     const session = demo
       ? null
       : await auth().api.getSession({ headers: r.headers });
-    if (!demo && !session) return reply({ error: "Sign in to continue" }, 401);
+    if (!demo && !session?.user.emailVerified)
+      return reply({ error: "Sign in to continue" }, 401);
     const member = session
       ? (
           await db
@@ -135,6 +145,13 @@ export async function POST(r: Request) {
           w.items = w.items.filter((v) => v.id !== item.id).concat(item);
         }
       if (c.op === "remove") w.items = w.items.filter((v) => v.id !== c.id);
+      if (c.op === "approveDay")
+        approveDay(
+          w,
+          await forecast(w.school, w.demo, true),
+          c.date,
+          c.choices,
+        );
       if (c.op === "decide")
         decide(
           w,
@@ -168,11 +185,7 @@ export async function POST(r: Request) {
       if (c.op === "publish" || c.op === "withdraw") {
         if (!notice || notice.published === (c.op === "publish"))
           throw Error("Check notice status");
-        if (
-          c.op === "publish" &&
-          (!notice.decisions ||
-            notice.decisions.some((d) => !applied(w).some((h) => h.id === d)))
-        )
+        if (c.op === "publish" && outdatedNotice(notice, applied(w)))
           throw Error("Schedule changed. Create a new draft.");
         notice.published = c.op === "publish";
       }

@@ -1,3 +1,4 @@
+import { appOrigin, expiry, sendAccountMail } from "./mail";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { database } from "../db";
@@ -10,11 +11,23 @@ function create() {
   if (!secret) throw Error("Set BETTER_AUTH_SECRET");
   return betterAuth({
     secret,
-    baseURL:
-      process.env.BETTER_AUTH_URL ||
-      "http://localhost:" + (process.env.PORT || "3000"),
+    baseURL: appOrigin(),
     database: drizzleAdapter(database(), { provider: "pg", schema }),
-    emailAndPassword: { enabled: true },
+    appName: "AirBell",
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: true,
+      revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: expiry.reset,
+      sendResetPassword: ({ user, url }) =>
+        sendAccountMail("reset", user.email, url),
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      expiresIn: expiry.verify,
+      sendVerificationEmail: ({ user, url }) =>
+        sendAccountMail("verify", user.email, url),
+    },
   });
 }
 let instance: ReturnType<typeof create>;

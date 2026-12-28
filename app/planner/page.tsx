@@ -1,46 +1,30 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { useDeparture, usePageReady } from "@/components/PageFlight";
+import { PlannerFrame, type Page } from "@/components/PlannerFrame";
+import { applied, outdatedNotice } from "@/lib/engine";
 import {
-  LayoutDashboard,
-  CalendarDays,
-  ListChecks,
-  Megaphone,
-  ChartNoAxesColumn,
-  Settings2,
-  ChevronLeft,
-  ChevronRight,
-  RefreshCw,
-  LogOut,
-  Plus,
-  Upload,
-  ArrowRight,
-  Menu,
-  X,
-} from "lucide-react";
+  RiCheckboxCircleLine,
+  RiMegaphoneLine,
+  RiBarChartBoxLine,
+} from "@remixicon/react";
+import { DayPlan } from "@/components/DayPlan";
+import { Overview } from "@/components/Overview";
+import { Spinner } from "@/components/base/spinner/spinner";
 import { Brand, Button } from "@/components/ui";
 import { Account } from "@/components/Account";
 import { Settings, Editor, Importer } from "@/components/Forms";
 import { Agenda, Week, Review, Impact, pending } from "@/components/Schedule";
-import { ForecastChart, Credit } from "@/components/Forecast";
+import { Credit } from "@/components/Forecast";
 import { Notices } from "@/components/Notices";
 import {
-  day,
-  shift,
   today,
   empty,
   type Activity,
   type Workspace,
   type Forecast,
 } from "@/lib/model";
-const nav = [
-  ["Overview", LayoutDashboard],
-  ["Timetable", CalendarDays],
-  ["Review", ListChecks],
-  ["Notices", Megaphone],
-  ["Impact", ChartNoAxesColumn],
-  ["Settings", Settings2],
-] as const;
-type Page = (typeof nav)[number][0];
 type Data = {
   w?: Workspace;
   f: Forecast;
@@ -61,24 +45,46 @@ async function request(payload: Record<string, unknown>) {
   if (!r.ok) throw Error(result.error);
   return result as Data;
 }
-export default function Planner() {
+export default function PlannerPage() {
+  const query = useSearchParams();
+  if (query.has("reset")) return <Account key="reset" mode="reset" />;
+  if (query.has("forgot")) return <Account key="forgot" mode="forgot" />;
+  if (query.has("verified") && query.has("error"))
+    return <Account key="verify" mode="verify" />;
+  const entry = query.has("signup")
+    ? "signup"
+    : query.has("signin") || query.has("updated") || query.has("verified")
+      ? "signin"
+      : "planner";
+  return <Planner key={entry} entry={entry} demo={query.has("demo")} />;
+}
+
+function Planner({
+  entry,
+  demo,
+}: {
+  entry: "signin" | "signup" | "planner";
+  demo: boolean;
+}) {
+  const router = useRouter();
+  const depart = useDeparture();
   const [data, set] = useState<Data | null>(),
     [error, fail] = useState(""),
     [date, go] = useState(""),
     [page, show] = useState<Page>("Overview"),
     [item, edit] = useState<Activity>(),
+    [planning, planDay] = useState(false),
     [upload, importing] = useState(false),
     [busy, wait] = useState(false),
-    [menu, toggle] = useState(false),
     [weekly, week] = useState(true);
-  const started = useRef(false);
+  const started = useRef<"read" | "demo" | null>(null);
+  usePageReady((data !== undefined && !demo) || !!error);
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    const demo = new URLSearchParams(location.search).has("demo");
-    const signup = new URLSearchParams(location.search).has("signup");
+    // Cleaning the demo query after opening a school must not open it twice.
+    if (started.current && (!demo || started.current === "demo")) return;
+    started.current = demo ? "demo" : "read";
     const open = async () => {
-      if (signup) await request({ op: "exit" });
+      if (entry !== "planner") await request({ op: "exit" });
       return request({ op: demo ? "demo" : "read" });
     };
     open()
@@ -88,7 +94,7 @@ export default function Planner() {
         set(d);
       })
       .catch((e) => fail(e.message));
-  }, []);
+  }, [demo, entry]);
   useEffect(() => {
     if (!data?.w || data.w.demo) return;
     const timer = setTimeout(
@@ -111,6 +117,14 @@ export default function Planner() {
     try {
       const d = await request({ ...args, version: data?.version });
       if (d?.w && !data?.w) go(today(d.w.school, d.w.demo));
+      if (
+        args.op === "save" &&
+        item &&
+        !data?.w?.items.some((a) => a.id === item.id)
+      ) {
+        const saved = (args.items as Activity[])[0];
+        go(saved.date);
+      }
       set(d);
       close();
       return true;
@@ -129,7 +143,7 @@ export default function Planner() {
         headers: { "Content-Type": "application/json" },
         body: "{}",
       });
-    location.replace(new URL("/", location.origin));
+    depart(() => router.replace("/"), true);
   }
   const alert = error && (
     <button className="alert" role="alert" onClick={() => fail("")}>
@@ -146,11 +160,23 @@ export default function Planner() {
             <Button onClick={() => location.reload()}>Retry</Button>
           </>
         ) : (
-          "Opening planner…"
+          <Spinner aria-label="Opening planner" />
         )}
       </div>
     );
-  if (!data) return <Account signup={location.search.includes("signup")} />;
+  if (!data)
+    return (
+      <Account
+        mode={entry === "signup" ? "signup" : "signin"}
+        authenticated={() => {
+          if (entry !== "planner") router.replace("/planner");
+          else {
+            set(undefined);
+            void run({ op: "read" });
+          }
+        }}
+      />
+    );
   const { w, f, role, teachers } = data;
   if (!w)
     return (
@@ -168,11 +194,9 @@ export default function Planner() {
         <Button onClick={exit}>Sign out</Button>
       </main>
     );
-  const s = w.school,
-    now = today(s, w.demo);
+  const s = w.school;
   function navigate(p: Page) {
     show(p);
-    toggle(false);
     window.scrollTo(0, 0);
   }
   const review = (d: string) => {
@@ -185,194 +209,124 @@ export default function Planner() {
     f,
     edit: (a: Activity) => edit(w.items.find((b) => b.id === a.id)),
     review,
+    openPlan: () => planDay(true),
   };
   const count = pending(w, f, date).length;
-  const next = Array.from({ length: 6 }, (_, i) => shift(date, i + 1)).filter(
-    (d) => pending(w, f, d).length,
-  );
   const calendar = page === "Timetable";
-  const step = () =>
-    calendar && weekly && matchMedia("(min-width: 901px)").matches ? 7 : 1;
+  const current = applied(w);
+  const approved = current.filter((h) => h.before.date === date);
+  const outdated = w.notices.some(
+    (n) => n.published && outdatedNotice(n, current),
+  );
+  const canNotify = role === "admin";
+
   return (
-    <div className="shell">
+    <>
       {alert}
       {busy && (
-        <div role="status" className="saving">
-          Saving…
+        <div className="saving" role="status">
+          Updating…
         </div>
       )}
-      <aside className={menu ? "opened" : ""}>
-        <Brand />
-        <div className="identity">
-          <b>{s.name}</b>
-          <small>
-            {s.city} · {role}
-          </small>
-        </div>
-        <nav>
-          {nav.map(([name, Icon]) =>
-            role === "teacher" &&
-            (name === "Settings" || name === "Notices") ? null : (
-              <button
-                key={name}
-                className={name === page ? "active" : ""}
-                onClick={() => navigate(name)}
-              >
-                <Icon />
-                {name}
-                {name === "Review" && !!count && <b>{count}</b>}
-              </button>
-            ),
-          )}
-        </nav>
-        <div className="mt-auto">
-          <small>{data.email}</small>
-          <Button variant="ghost" onClick={exit}>
-            <LogOut />
-            {w.demo ? "Exit demo" : "Sign out"}
-          </Button>
-        </div>
-      </aside>
-      <main className="workspace">
-        <header className="row spread">
-          <div className="row">
-            <Button
-              className="hamburger"
-              aria-label="Menu"
-              aria-expanded={menu}
-              onClick={() => toggle(!menu)}
-            >
-              {menu ? <X /> : <Menu />}
-            </Button>
-            <h1>{page}</h1>
+      <PlannerFrame
+        {...{
+          w,
+          role,
+          date,
+          page,
+          count,
+          weekly,
+          busy,
+          go,
+          navigate,
+          week,
+          exit,
+        }}
+        account={data.email}
+        refresh={() => run({ op: "read" })}
+        add={() => edit(empty(date))}
+        upload={() => importing(true)}
+        edit={props.edit}
+      >
+        {!f.hours.length && (
+          <p className="error">
+            Forecast unavailable. Outdoor conditions are unknown.
+          </p>
+        )}
+        {s.restriction && (
+          <p className="error">Local restriction · {s.restriction}</p>
+        )}
+        {canNotify && outdated && page !== "Notices" && (
+          <div role="alert" className="error row spread wrap">
+            A public notice refers to a schedule that has changed.
+            <Button onClick={() => navigate("Notices")}>Check notices</Button>
           </div>
-          <div className="row">
-            {w.demo && <span className="demo">Fictional demo</span>}
-            <Button
-              aria-label="Refresh forecast and schedule"
-              onClick={() => run({ op: "read" })}
+        )}
+        {(page === "Overview" || page === "Review" || page === "Impact") &&
+          approved.length > 0 && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-3 bg-accent-50 rounded-2xl px-4 py-3"
             >
-              <RefreshCw />
-            </Button>
-          </div>
-        </header>
-        <div className="content">
-          {!["Settings", "Notices"].includes(page) && (
-            <div className="row spread wrap">
-              <div className="row wrap">
-                <Button
-                  aria-label="Previous"
-                  onClick={() => go(shift(date, -step()))}
-                >
-                  <ChevronLeft />
-                </Button>
-                <input
-                  aria-label="Selected date"
-                  type="date"
-                  value={date}
-                  onChange={(e) => {
-                    if (e.target.value) go(e.target.value);
-                  }}
+              <div className="flex items-center gap-2 text-body-medium text-text-primary me-auto">
+                <RiCheckboxCircleLine
+                  aria-hidden
+                  className="size-5 text-accent-600 shrink-0"
                 />
-                <Button
-                  aria-label="Next"
-                  onClick={() => go(shift(date, step()))}
-                >
-                  <ChevronRight />
-                </Button>
-                <Button onClick={() => go(now)}>
-                  {w.demo ? "Demo day" : "Today"}
-                </Button>
+                {approved.length} {approved.length === 1 ? "change" : "changes"}{" "}
+                approved for this day
               </div>
               <div className="row wrap">
-                {calendar && (
-                  <>
-                    <Button className="switch" onClick={() => week(!weekly)}>
-                      {weekly ? "Day view" : "Week view"}
-                    </Button>
-                    <Button onClick={() => importing(true)}>
-                      <Upload />
-                      Import CSV
-                    </Button>
-                  </>
+                {page !== "Impact" && (
+                  <Button
+                    size="small"
+                    variant="ghost"
+                    leadingIcon={RiBarChartBoxLine}
+                    onClick={() => navigate("Impact")}
+                  >
+                    View impact
+                  </Button>
                 )}
-                {(calendar || page === "Overview") && (
-                  <Button variant="primary" onClick={() => edit(empty(date))}>
-                    <Plus />
-                    Add activity
+                {canNotify && (
+                  <Button
+                    size="small"
+                    leadingIcon={RiMegaphoneLine}
+                    onClick={() => navigate("Notices")}
+                  >
+                    Parent notices
                   </Button>
                 )}
               </div>
             </div>
           )}
-          {!f.hours.length && (
-            <p className="error">
-              Forecast unavailable. Outdoor conditions are unknown.
-            </p>
-          )}
-          {s.restriction && (
-            <p className="error">Local restriction · {s.restriction}</p>
-          )}
-          {page === "Overview" && (
-            <>
-              <div className="callout row spread wrap">
-                <div>
-                  <h2>{day(date).toFormat("cccc, d LLLL")}</h2>
-                  <p>
-                    {count === 1
-                      ? "One outdoor activity needs staff review."
-                      : count
-                        ? count + " outdoor activities need staff review."
-                        : "No pending outdoor reviews."}
-                  </p>
-                </div>
-                <Button onClick={() => review(date)}>
-                  Review schedule <ArrowRight />
-                </Button>
-              </div>
-              <ForecastChart {...{ f, s, date }} />
-              <div className="split">
-                <Agenda {...props} outside />
-                <section className="panel">
-                  <h2>Upcoming reviews</h2>
-                  {next.length ? (
-                    next.map((d) => (
-                      <button
-                        key={d}
-                        className="line row spread"
-                        onClick={() => review(d)}
-                      >
-                        {day(d).toFormat("ccc, d LLL")}
-                        <b>{pending(w, f, d).length} activities</b>
-                        <ArrowRight />
-                      </button>
-                    ))
-                  ) : (
-                    <p>None in the next six days.</p>
-                  )}
-                </section>
-              </div>
-            </>
-          )}
-          {calendar && (
-            <>
-              {weekly && <Week {...props} />}
-              <div className={weekly ? "mobileAgenda" : ""}>
-                <Agenda {...props} />
-              </div>
-            </>
-          )}
-          {page === "Review" && <Review {...props} run={run} />}
-          {page === "Impact" && <Impact {...props} />}
-          {page === "Settings" && (
-            <Settings w={w} teachers={teachers} run={run} />
-          )}
-          {page === "Notices" && <Notices w={w} run={run} />}
-          <Credit f={f} s={s} />
-        </div>
-      </main>
+        {page === "Overview" && (
+          <Overview
+            {...props}
+            add={(d, start, end) => edit({ ...empty(d), start, end })}
+            timetable={() => navigate("Timetable")}
+          />
+        )}
+        {calendar && (
+          <>
+            {weekly && <Week {...props} />}
+            <div className={weekly ? "mobileAgenda" : ""}>
+              <Agenda {...props} />
+            </div>
+          </>
+        )}
+        {page === "Review" && <Review {...props} run={run} />}
+        {page === "Impact" && <Impact {...props} />}
+        {page === "Settings" && (
+          <Settings w={w} teachers={teachers} run={run} />
+        )}
+        {page === "Notices" && <Notices w={w} date={date} run={run} />}
+        <Credit f={f} s={s} />
+      </PlannerFrame>
+      {planning && (
+        <DayPlan {...{ w, f, date, run }} close={() => planDay(false)} />
+      )}
       {item && <Editor {...{ w, item, close, run }} />}
       {upload && <Importer {...{ w, date, close, run }} />}
-    </div>
+    </>
   );
 }

@@ -34,6 +34,17 @@ async function snap(name, width = 1440) {
 }
 try {
   await p.goto(base);
+  const flight = p.locator(".pageFlight");
+  const phaseChanges = await flight.evaluateHandle((scene) => {
+    const phases = [];
+    new MutationObserver(() =>
+      phases.push(scene.dataset.phase || "idle"),
+    ).observe(scene, {
+      attributes: true,
+      attributeFilter: ["data-phase"],
+    });
+    return phases;
+  });
   for (const n of [320, 390, 768, 1024, 1440]) await snap("home", n);
   await click("Apply Morning assembly change");
   await see("30 fewer min");
@@ -53,6 +64,17 @@ try {
     .click();
   await p.waitForURL("**/#how");
   await see("Hourly air quality");
+  // Wait for smooth anchor navigation to settle before clicking the hourly chart.
+  await p.locator("#how").evaluate(async (section) => {
+    let previous = section.getBoundingClientRect().top;
+    let stable = 0;
+    while (stable < 4) {
+      await new Promise(requestAnimationFrame);
+      const top = section.getBoundingClientRect().top;
+      stable = top === previous ? stable + 1 : 0;
+      previous = top;
+    }
+  });
   await click("8:00 AM, 164 AQI");
   await see("Review outdoor activities.");
   await p.keyboard.press("ArrowRight");
@@ -72,9 +94,64 @@ try {
   await see("AirBell uses hourly US AQI");
   await p.getByRole("link", { name: "Back to top" }).click();
   await p.waitForURL("**/#top");
+  assert.deepEqual(
+    await phaseChanges.jsonValue(),
+    [],
+    "Landing anchors stay on-page",
+  );
   await p.getByText("Try demo").click();
   await see("Outdoor activities");
-  for (const n of [320, 390, 768, 1024, 1440]) await snap("overview", n);
+  await flight.waitFor({ state: "hidden" });
+  assert.deepEqual(await phaseChanges.jsonValue(), [
+    "entering",
+    "holding",
+    "leaving",
+    "idle",
+  ]);
+  await phaseChanges.evaluate((phases) => (phases.length = 0));
+  await click("Menu");
+  await p
+    .getByRole("dialog")
+    .getByRole("button", { name: "Timetable" })
+    .click();
+  await see("Daily agenda");
+  await click("Menu");
+  await p.getByRole("dialog").getByRole("button", { name: "Overview" }).click();
+  await p.getByText("PM₁₀", { exact: true }).click();
+  await see("Hourly concentration");
+  await p.getByText("US AQI", { exact: true }).click();
+  await click("Next");
+  await see("Dec 29, 2026");
+  await click("Demo day");
+  await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await snap("overview", 320);
+  await click("Dec 28, 2026");
+  const calendar = p.getByRole("dialog", { name: "Selected date" });
+  await calendar.waitFor();
+  // Let the popover finish positioning before Playwright tries to scroll
+  // the day into view. Page scrolling dismisses this non-modal calendar.
+  await p.waitForTimeout(400);
+  await calendar.getByText("30", { exact: true }).click();
+  const bounds = await calendar.boundingBox();
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 320);
+  await click("Apply");
+  await see("Dec 30, 2026");
+  await click("Demo day");
+  for (const n of [390, 768, 1024, 1440]) await snap("overview", n);
+  await click("Collapse sidebar");
+  await click("Expand sidebar");
+  await p.keyboard.press("Control+k");
+  await p.getByPlaceholder("Search pages and activities").fill("football");
+  await p
+    .getByRole("menuitem")
+    .filter({ hasText: "Football practice" })
+    .click();
+  assert.equal(
+    await p.getByLabel("Activity name").inputValue(),
+    "Football practice",
+  );
+  await p.keyboard.press("Escape");
+  await p.getByRole("dialog").waitFor({ state: "hidden" });
   await click("Timetable");
   for (const n of [320, 390, 768, 1024, 1440]) await snap("week", n);
   await click("Add activity");
@@ -127,6 +204,19 @@ try {
   await click("Unpublish");
   await see("Draft");
   assert.equal((await pub.reload()).status(), 404);
+  assert.deepEqual(
+    await phaseChanges.jsonValue(),
+    [],
+    "No transition inside the dashboard",
+  );
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await click("Exit demo");
+  await p.getByText("Try demo").waitFor();
+  assert.deepEqual(
+    await phaseChanges.jsonValue(),
+    [],
+    "Reduced motion skips the flight",
+  );
   console.log("Browser workflow passed");
 } catch (e) {
   console.log((await p.locator("body").innerText()).slice(-600));

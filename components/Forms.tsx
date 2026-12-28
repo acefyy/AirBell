@@ -1,4 +1,7 @@
 "use client";
+import { Select, SelectItem } from "@/components/base/select/select";
+import { Checkbox } from "@/components/base/checkbox/checkbox";
+import { FileUpload } from "@/components/base/file-upload/file-upload";
 import { useState } from "react";
 import { Button, Field, Modal } from "./ui";
 import {
@@ -35,17 +38,19 @@ export function Editor({ run, close, w, item }: { item: Activity } & Props) {
     label: string,
     options: readonly string[],
   ) => (
-    <label>
-      {label}
-      <select
-        value={String(a[k])}
-        onChange={(e) => set({ ...a, [k]: e.target.value })}
-      >
-        {options.map((x) => (
-          <option key={x}>{x}</option>
-        ))}
-      </select>
-    </label>
+    <Select
+      label={label}
+      selectedKey={String(a[k])}
+      onSelectionChange={(value) => {
+        if (value !== null) set({ ...a, [k]: String(value) });
+      }}
+    >
+      {options.map((x) => (
+        <SelectItem id={x} key={x}>
+          {x}
+        </SelectItem>
+      ))}
+    </Select>
   );
   return (
     <Modal title={existing ? "Edit activity" : "Add activity"} close={close}>
@@ -68,33 +73,37 @@ export function Editor({ run, close, w, item }: { item: Activity } & Props) {
         </div>
         <div className="row wrap">
           {(["outdoor", "flexible", "weekly"] as const).map((k) => (
-            <label className="row" key={k}>
-              <input
-                type="checkbox"
-                checked={a[k]}
-                onChange={() => set({ ...a, [k]: !a[k] })}
-              />
-              {k}
-            </label>
+            <Checkbox
+              key={k}
+              isSelected={a[k]}
+              onChange={(v) => set({ ...a, [k]: v })}
+            >
+              {k[0].toUpperCase() + k.slice(1)}
+            </Checkbox>
           ))}
         </div>
         {a.outdoor && (
-          <label>
-            Indoor alternative
-            <select
-              value={a.alternative}
-              onChange={(e) => set({ ...a, alternative: e.target.value })}
-            >
-              <option value="">None</option>
-              {w.school.rooms
-                .split(",")
-                .map((x) => x.trim())
-                .filter(Boolean)
-                .map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-            </select>
-          </label>
+          <Select
+            label="Indoor alternative"
+            selectedKey={a.alternative || ""}
+            onSelectionChange={(value) =>
+              set({ ...a, alternative: String(value ?? "") })
+            }
+          >
+            <SelectItem id="">None</SelectItem>
+            {[
+              ...new Set(
+                w.school.rooms
+                  .split(",")
+                  .map((x) => x.trim())
+                  .filter(Boolean),
+              ),
+            ].map((x) => (
+              <SelectItem id={x} key={x}>
+                {x}
+              </SelectItem>
+            ))}
+          </Select>
         )}
         {field("notes", "Private notes")}
         {existing && item.weekly && (
@@ -154,19 +163,12 @@ export function Importer({ w, close, run, date }: Props & { date: string }) {
       >
         Download CSV template
       </a>
-      <Field
-        label="Choose CSV"
-        type="file"
-        accept=".csv"
-        onChange={async (e) => {
-          const file = e.target.files?.[0];
-          set(
-            file
-              ? file.size > 200000
-                ? { items: [], errors: ["File exceeds 200 KB"] }
-                : preview(await file.text(), w)
-              : undefined,
-          );
+      <FileUpload
+        onReset={() => set(undefined)}
+        allowedExtensions={["csv"]}
+        maxBytes={200000}
+        onUploadComplete={async (file) => {
+          set(preview(await file.text(), w));
         }}
       />
       {p && (
@@ -297,7 +299,7 @@ export function Settings({
               <Button
                 key={i}
                 aria-pressed={s.days.includes(i)}
-                variant={s.days.includes(i) ? "primary" : "outline"}
+                variant={s.days.includes(i) ? "primary" : "secondary"}
                 onClick={() =>
                   set({
                     ...s,

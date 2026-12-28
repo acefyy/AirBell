@@ -1,7 +1,15 @@
 "use client";
+import { Chip } from "@/components/base/badges/chip";
+import {
+  RiAddLine,
+  RiLink,
+  RiEditLine,
+  RiMegaphoneLine,
+} from "@remixicon/react";
+import { Textarea } from "@/components/base/textarea/textarea";
 import { useState } from "react";
-import { source, applied } from "@/lib/engine";
-import { today, type Notice, type Workspace } from "@/lib/model";
+import { source, applied, outdatedNotice } from "@/lib/engine";
+import { day, today, type Notice, type Workspace } from "@/lib/model";
 import { Brand, Button, Field, Modal } from "./ui";
 import type { Run } from "./Forms";
 export function PublicNotice({ n }: { n: Notice }) {
@@ -20,14 +28,25 @@ export function PublicNotice({ n }: { n: Notice }) {
     </div>
   );
 }
-export function Notices({ w, run }: { w: Workspace; run: Run }) {
+export function Notices({
+  w,
+  run,
+  date,
+}: {
+  w: Workspace;
+  run: Run;
+  date: string;
+}) {
   const [n, set] = useState<Notice>(),
     [copied, copy] = useState("");
-  const changes = applied(w);
+  const current = applied(w);
+  const changes = current
+    .filter((h) => h.before.date === date)
+    .sort((a, b) => a.before.start.localeCompare(b.before.start));
   function create() {
     set({
       decisions: changes.map((h) => h.id),
-      title: "Outdoor activity update",
+      title: "Outdoor activity update for " + day(date).toFormat("d LLL yyyy"),
       body:
         "We adjusted these activities because of the air quality forecast (" +
         source(w.demo) +
@@ -61,22 +80,51 @@ export function Notices({ w, run }: { w: Workspace; run: Run }) {
   return (
     <>
       <div className="row spread wrap">
-        <p>{changes.length} approved changes available</p>
-        <Button disabled={!changes.length} variant="primary" onClick={create}>
+        <p>
+          {changes.length} approved{" "}
+          {changes.length === 1 ? "change" : "changes"} for{" "}
+          {day(date).toFormat("cccc, d LLL yyyy")}
+        </p>
+        <Button
+          leadingIcon={RiAddLine}
+          disabled={!changes.length}
+          variant="primary"
+          onClick={create}
+        >
           Create notice
         </Button>
       </div>
       {!changes.length && (
-        <p>Approve a schedule change to create a parent notice.</p>
+        <section className="panel items-center text-center">
+          <RiMegaphoneLine
+            className="size-8 text-foreground-icon-secondary"
+            aria-hidden
+          />
+          <h2>No changes for this day</h2>
+          <p>Approve a schedule change to create a parent notice.</p>
+        </section>
       )}
+      {w.notices.length > 0 && <h2>All notices</h2>}
       {w.notices.map((v) => {
+        const outdated = outdatedNotice(v, current);
         const link = location.origin + "/notice/" + v.id;
         return (
           <section className="panel" key={v.id}>
-            <small>
-              {v.published ? "Published" : "Draft"} · {v.date}
-            </small>
+            <div className="row">
+              <Chip color={v.published ? "lime" : "neutral"}>
+                {v.published ? "Published" : "Draft"}
+              </Chip>
+              <small>{v.date}</small>
+            </div>
             <h2>{v.title}</h2>
+            {outdated && (
+              <p className="error">
+                The schedule has changed.{" "}
+                {v.published
+                  ? "This link is still public. Unpublish it before sharing an updated notice."
+                  : "Create a fresh draft from the current schedule."}
+              </p>
+            )}
             <p className="whitespace-pre-wrap">{v.body}</p>
             <div className="row wrap">
               {v.published ? (
@@ -89,47 +137,56 @@ export function Notices({ w, run }: { w: Workspace; run: Run }) {
                   >
                     View notice
                   </a>
-                  <Button
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(link);
-                        copy(v.id);
-                      } catch {
-                        prompt("Copy public link", link);
-                      }
-                    }}
-                  >
-                    {copied === v.id ? "Copied" : "Copy link"}
-                  </Button>
-                  <a
-                    className="link"
-                    href={"https://wa.me/?text=" + encodeURIComponent(link)}
-                    target="_blank"
-                    rel="noopener"
-                  >
-                    WhatsApp
-                  </a>
+                  {!outdated && (
+                    <>
+                      <Button
+                        leadingIcon={RiLink}
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(link);
+                            copy(v.id);
+                          } catch {
+                            prompt("Copy public link", link);
+                          }
+                        }}
+                      >
+                        {copied === v.id ? "Copied" : "Copy link"}
+                      </Button>
+                      <a
+                        className="link"
+                        href={"https://wa.me/?text=" + encodeURIComponent(link)}
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        WhatsApp
+                      </a>
+                    </>
+                  )}
                   <Button onClick={() => run({ op: "withdraw", id: v.id })}>
                     Unpublish
                   </Button>
                 </>
               ) : (
-                <>
-                  <Button onClick={() => set(v)}>Edit draft</Button>
-                  <Button
-                    variant="primary"
-                    onClick={() => {
-                      if (
-                        confirm(
-                          "Publish this text to anyone with the link? Check for private information and outdated changes.",
+                !outdated && (
+                  <>
+                    <Button leadingIcon={RiEditLine} onClick={() => set(v)}>
+                      Edit draft
+                    </Button>
+                    <Button
+                      variant="primary"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Publish this text to anyone with the link? Check for private information and outdated changes.",
+                          )
                         )
-                      )
-                        void run({ op: "publish", id: v.id });
-                    }}
-                  >
-                    Publish
-                  </Button>
-                </>
+                          void run({ op: "publish", id: v.id });
+                      }}
+                    >
+                      Publish
+                    </Button>
+                  </>
+                )
               )}
             </div>
           </section>
@@ -142,14 +199,12 @@ export function Notices({ w, run }: { w: Workspace; run: Run }) {
             value={n.title}
             onChange={(e) => set({ ...n, title: e.target.value })}
           />
-          <label>
-            Public message and parent instructions
-            <textarea
-              rows={10}
-              value={n.body}
-              onChange={(e) => set({ ...n, body: e.target.value })}
-            />
-          </label>
+          <Textarea
+            label="Public message and parent instructions"
+            rows={10}
+            value={n.body}
+            onChange={(body) => set({ ...n, body })}
+          />
           <p>
             Remove private information and verify all changes before publishing.
           </p>

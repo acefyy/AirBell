@@ -1,7 +1,8 @@
+import { FlightLink } from "@/components/PageFlight";
 import Image from "next/image";
 import { ArrowRight, ArrowUp, Play, Plus } from "lucide-react";
 import { Glide, Underline, Conversations } from "@/components/Paper";
-import { Brand } from "@/components/ui";
+import { Brand } from "@/components/Brand";
 import {
   MenuLinks,
   SampleDay,
@@ -69,10 +70,10 @@ export default function Home() {
           <Brand />
           <MenuLinks />
           <div className="accountLinks">
-            <a href="/planner">Sign in</a>
-            <a className="pill dark" href="/planner?signup">
+            <FlightLink href="/planner?signin">Sign in</FlightLink>
+            <FlightLink className="pill dark" href="/planner?signup">
               Get started <ArrowRight />
-            </a>
+            </FlightLink>
           </div>
         </header>
         <div className="lead" id="intro" data-enter="">
@@ -91,12 +92,12 @@ export default function Home() {
             when to play outside, reschedule or move indoors.
           </p>
           <div className="choices">
-            <a className="pill blue" href="/planner?signup">
+            <FlightLink className="pill blue" href="/planner?signup">
               Get started <ArrowRight />
-            </a>
-            <a className="pill light" href="/planner?demo">
+            </FlightLink>
+            <FlightLink className="pill light" href="/planner?demo">
               <Play /> Try demo
-            </a>
+            </FlightLink>
           </div>
         </div>
         <SampleDay rows={example.rows} limit={example.limit} />
@@ -110,8 +111,7 @@ export default function Home() {
         <div>
           <span className="kicker">FAQ</span>
           <h2 id="faqTitle">
-            Questions from
-            <br />
+            Questions from <br />
             <em>school staff.</em>
           </h2>
           <Conversations />
@@ -136,9 +136,9 @@ export default function Home() {
             Ready for <em>tomorrow?</em>
           </h2>
           <p>Try a school day in Okara. No account needed.</p>
-          <a className="pill dark" href="/planner?demo">
+          <FlightLink className="pill dark" href="/planner?demo">
             Open the demo <ArrowRight />
-          </a>
+          </FlightLink>
         </div>
       </section>
       <footer className="siteEnd">
@@ -146,8 +146,8 @@ export default function Home() {
           <Brand />
           <div>
             <a href="#how">How it works</a>
-            <a href="/planner?signup">Get started</a>
-            <a href="/planner">Sign in</a>
+            <FlightLink href="/planner?signup">Get started</FlightLink>
+            <FlightLink href="/planner?signin">Sign in</FlightLink>
             <a href="#top" aria-label="Back to top">
               <ArrowUp />
             </a>

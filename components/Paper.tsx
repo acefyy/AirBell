@@ -111,3 +111,25 @@ export function Conversations() {
     </svg>
   );
 }
+
+export function SchoolBell() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="littleBell"
+      viewBox="0 0 106 94"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M44 27C39 14 54 9 57 24" />
+      <path
+        d="M23 68C39 53 24 26 51 24C76 22 69 52 85 61Q88 68 76 69L31 74Q20 75 23 68Z"
+        fill="var(--bell-paper)"
+      />
+      <path d="M43 74Q54 93 64 71M38 58C42 51 37 39 46 34M24 27L14 18M19 40L5 38M73 22L81 11M82 34L98 29" />
+    </svg>
+  );
+}

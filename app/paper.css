@@ -143,17 +143,6 @@ button.outcome.settled:hover svg {
 .planRow:hover .activitySymbol {
   transform: rotate(-8deg) scale(1.07);
 }
-.kicker {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.kicker::before {
-  content: "";
-  height: 2px;
-  width: 25px;
-  background: var(--accent);
-}
 .stepList button span {
   border: 1px solid #dce8f4;
   border-radius: 50%;
@@ -747,5 +736,220 @@ button.outcome.settled:hover svg {
 @media (max-width: 880px) {
   .returnFlight {
     display: none;
+  }
+}
+
+/* School stationery and cloud silhouettes tie the lower sections to the schoolyard. */
+.littleBell {
+  --bell-paper: var(--color-amber-200);
+  display: inline-block;
+  width: 1.12em;
+  margin-inline-start: 0.35em;
+  vertical-align: -0.04em;
+  rotate: 10deg;
+  transform-origin: 50% 20%;
+  color: var(--accent);
+}
+.workflow .stepList > div {
+  transition: background-color 0.3s;
+}
+.workflow .stepList button {
+  transition:
+    color 0.24s,
+    translate 0.3s var(--spring);
+}
+.workflow .stepList button:hover {
+  translate: 4px;
+}
+.stage {
+  isolation: isolate;
+  --page-edge: var(--color-blue-200);
+  background:
+    radial-gradient(var(--page-edge) 1px, transparent 1.2px) center/16px 16px,
+    linear-gradient(
+      145deg,
+      transparent 40%,
+      color-mix(in srgb, var(--page-edge) 48%, transparent)
+    ),
+    var(--sheet-ground, var(--soft));
+  transition: background-color 0.48s;
+}
+.stage[data-step="1"] {
+  --sheet-ground: var(--color-teal-50);
+  --page-edge: var(--color-teal-200);
+}
+.stage[data-step="2"] {
+  --sheet-ground: var(--color-amber-50);
+  --page-edge: var(--color-orange-200);
+}
+.stageView::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-background-primary-default);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--navy) 8%, transparent);
+  rotate: -2.8deg;
+  transition: rotate 0.55s var(--spring);
+}
+.stageView {
+  z-index: 0;
+}
+.stage:hover .stageView::after {
+  rotate: 2deg;
+}
+.stageView::before {
+  z-index: 1;
+}
+.stage .stepDots i.active {
+  box-shadow: 0 2px 8px var(--page-edge);
+}
+.landing {
+  overflow: clip;
+}
+.answers {
+  position: relative;
+  isolation: isolate;
+}
+.answers::before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  translate: -50%;
+  background:
+    radial-gradient(ellipse at 22% 50%, var(--sky), transparent 54%),
+    linear-gradient(var(--soft), var(--soft) 73%, var(--color-background-full));
+  mask-image: linear-gradient(
+    transparent,
+    var(--ink) 13%,
+    var(--ink) 90%,
+    transparent
+  );
+}
+.questions {
+  display: grid;
+  gap: 12px;
+}
+.questions details {
+  background: var(--color-background-primary-default);
+  border-radius: 18px;
+  padding: 0 20px;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--navy) 5%, transparent);
+  transition:
+    box-shadow 0.3s,
+    translate 0.3s;
+}
+.questions details[open] {
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--deep) 9%, transparent);
+}
+.questions summary {
+  justify-content: space-between;
+  transition: color 0.2s;
+}
+.questions summary svg {
+  flex: none;
+  transition:
+    background 0.25s,
+    transform 0.38s var(--spring),
+    scale 0.24s;
+}
+.questions p {
+  padding-inline-end: 1rem;
+}
+.answers .conversations {
+  width: 265px;
+  margin-top: 34px;
+}
+.closing .pill {
+  transition:
+    translate 0.32s var(--spring),
+    background 0.25s,
+    box-shadow 0.32s;
+}
+.closing .pill:hover {
+  translate: 0 -4px;
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--deep) 25%, transparent);
+}
+@keyframes ringBell {
+  0% {
+    transform: rotate(-18deg);
+  }
+  26% {
+    transform: rotate(24deg);
+  }
+  50% {
+    transform: rotate(-12deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+@keyframes stageSettle {
+  from {
+    opacity: 0.3;
+    transform: translateY(12px) rotate(-1deg) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workflow:has(.stage.inView) .littleBell {
+    animation: ringBell 0.78s ease-in-out;
+  }
+  .stageView {
+    animation: stageSettle 0.4s cubic-bezier(0.2, 0.7, 0.22, 1) both;
+  }
+  .questions details:hover {
+    translate: 0 -2px;
+  }
+}
+@media (max-width: 880px) {
+  .answers .conversations {
+    display: block;
+    position: absolute;
+    right: 0;
+    top: 0;
+    margin: 0;
+    width: 23%;
+  }
+  .answers h2 {
+    max-width: 76%;
+  }
+  .answers::before {
+    mask-image: linear-gradient(
+      transparent,
+      var(--ink) 7%,
+      var(--ink) 90%,
+      transparent
+    );
+  }
+}
+@media (max-width: 520px) {
+  .questions details {
+    padding-inline: 14px;
+  }
+  .questions summary {
+    font-size: 16px;
+    gap: 10px;
+  }
+  .answers h2 {
+    max-width: 100%;
+  }
+  .answers .conversations {
+    width: 73px;
+    top: -14px;
+  }
+  .stageView::after {
+    rotate: -1.6deg;
   }
 }

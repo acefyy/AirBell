@@ -1,0 +1,100 @@
+@reference "../globals.css";
+.accountPage {
+  display: grid;
+  grid-template-columns: minmax(24rem, 46%) 1fr;
+  min-height: 100svh;
+  padding: 1rem;
+  background: var(--color-background-full);
+}
+.accountSheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  padding: 3rem 1.25rem;
+  min-width: 0;
+  @apply text-body-regular;
+}
+.accountSheet form {
+  gap: 1rem;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 23rem);
+  overflow-wrap: anywhere;
+}
+.accountSheet h1 {
+  @apply text-title-1-medium text-text-primary;
+  margin-bottom: 0.5rem;
+}
+.accountSheet form .link {
+  text-align: center;
+  @apply text-body-medium text-accent-600;
+}
+.accountSheet form button[type="submit"] {
+  height: 2.75rem;
+}
+.accountSheet form small {
+  margin-top: -0.65rem;
+}
+.accountSky {
+  position: relative;
+  overflow: hidden;
+  min-height: 38rem;
+  border-radius: 2rem;
+  background: url("/schoolyard.png") center bottom / cover no-repeat;
+}
+.accountSky p {
+  position: absolute;
+  inset: 26% 6% auto;
+  text-align: center;
+  letter-spacing: -0.055em;
+  font-size: clamp(3.2rem, 5.3vw, 6.25rem);
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 1;
+}
+.accountSky em {
+  display: block;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-weight: 400;
+  font-size: 1.18em;
+  color: var(--deep);
+}
+.accountSky .glide {
+  position: absolute;
+  left: 0;
+  top: 7%;
+  width: 37%;
+  overflow: visible;
+}
+.accountSky .fold {
+  transform: translate(305px, 57px) rotate(-35deg);
+  offset-path: none;
+}
+@media (max-width: 780px) {
+  .accountPage {
+    display: flex;
+    justify-content: center;
+    padding: 1rem;
+    background: linear-gradient(
+      180deg,
+      var(--sky),
+      var(--soft) 55%,
+      var(--color-background-full)
+    );
+  }
+  .accountSheet {
+    width: min(100%, 28rem);
+    padding: 2rem 0.5rem;
+  }
+  .accountSheet form {
+    padding: clamp(1rem, 5vw, 2rem);
+    background: var(--color-background-primary-default);
+    border-radius: 1.5rem;
+    box-shadow: var(--shadow-card);
+  }
+  .accountSky {
+    display: none;
+  }
+}
