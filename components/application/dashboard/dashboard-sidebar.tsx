@@ -95,6 +95,7 @@ function NavItem({
       }
       aria-current={isSelected ? "page" : undefined}
       aria-label={label}
+      aria-haspopup={label === "Settings" ? "dialog" : undefined}
       title={collapsed ? label : undefined}
       className={cx(
         "flex items-center justify-between overflow-hidden rounded-2lg p-2 min-h-10 focus-visible:ring-2 focus-visible:ring-border-focus-ring",

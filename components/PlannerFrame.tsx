@@ -18,7 +18,7 @@ import {
   RiTimeLine,
 } from "@remixicon/react";
 import { parseDate } from "@internationalized/date";
-import { DashboardSidebar } from "@/components/application/dashboard/dashboard-sidebar";
+import { DashboardSidebar, type SchoolLink } from "@/components/application/dashboard/dashboard-sidebar";
 import { Drawer } from "@/components/base/drawer/drawer";
 import { Button } from "@/components/base/buttons/button";
 import { IconButton } from "@/components/base/buttons/icon-button";
@@ -42,7 +42,6 @@ const nav = [
   ["Daily brief", RiFileList3Line],
   ["Notices", RiMegaphoneLine],
   ["Impact", RiBarChartBoxLine],
-  ["Settings", RiSettings3Line],
 ] as const;
 export type Page = (typeof nav)[number][0];
 const calendarViews = {
@@ -62,6 +61,7 @@ type FrameProps = {
   busy: boolean;
   go: (d: string) => void;
   navigate: (p: Page) => void;
+  openSettings: () => void;
   changeCalendarView: (view: CalendarView) => void;
   exit: () => void;
   refresh: () => void;
@@ -81,6 +81,7 @@ export function PlannerFrame({
   busy,
   go,
   navigate,
+  openSettings,
   changeCalendarView,
   exit,
   refresh,
@@ -92,16 +93,12 @@ export function PlannerFrame({
   const [menu, toggle] = useState(false);
   const [search, openSearch] = useState(false);
   const calendar = page === "Timetable";
-  const dated = page !== "Settings";
   const dateStep = calendar ? calendarView : "day";
   const move = (direction: -1 | 1) =>
     go(stepCalendarDate(date, dateStep, direction));
   const now = today(w.school, w.demo);
-  const items = nav
-    .filter(
-      ([name]) =>
-        role !== "teacher" || (name !== "Settings" && name !== "Notices"),
-    )
+  const items: SchoolLink[] = nav
+    .filter(([name]) => role === "admin" || name !== "Notices")
     .map(([label, icon]) => ({
       label,
       icon,
@@ -119,6 +116,17 @@ export function PlannerFrame({
           </Chip>
         ) : null,
     }));
+  if (role === "admin") {
+    items.push({
+      label: "Settings",
+      icon: RiSettings3Line,
+      badge: null,
+      onClick: () => {
+        toggle(false);
+        openSettings();
+      },
+    });
+  }
   const sidebar = {
     items,
     selected: page,
@@ -226,71 +234,69 @@ export function PlannerFrame({
             />
           </div>
         </header>
-        {dated && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5 items-center">
-              <IconButton
-                aria-label="Previous"
-                icon={RiArrowLeftSLine}
-                variant="secondary"
-                title={`Previous ${dateStep}`}
-                onClick={() => move(-1)}
-              />
-              <DatePicker
-                aria-label="Selected date"
-                value={parseDate(date)}
-                onChange={(d) => {
-                  if (d) go(d.toString());
-                }}
-              />
-              <IconButton
-                aria-label="Next"
-                icon={RiArrowRightSLine}
-                variant="secondary"
-                title={`Next ${dateStep}`}
-                onClick={() => move(1)}
-              />
-              {date !== now && (
-                <Button variant="ghost" onClick={() => go(now)}>
-                  {w.demo ? "Demo day" : "Today"}
-                </Button>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {calendar && (
-                <>
-                  <SegmentedControl
-                    aria-label="Timetable view"
-                    selectedKeys={[calendarView]}
-                    onSelectionChange={(keys) => {
-                      const key = [...keys][0];
-                      if (key && Object.hasOwn(calendarViews, key))
-                        changeCalendarView(key as CalendarView);
-                    }}
-                  >
-                    {Object.entries(calendarViews).map(([id, label]) => (
-                      <SegmentedControlItem key={id} id={id}>
-                        {label}
-                      </SegmentedControlItem>
-                    ))}
-                  </SegmentedControl>
-                  <Button
-                    variant="secondary"
-                    leadingIcon={RiUpload2Line}
-                    onClick={upload}
-                  >
-                    Import CSV
-                  </Button>
-                </>
-              )}
-              {(calendar || page === "Overview") && (
-                <Button leadingIcon={RiAddLine} onClick={add}>
-                  Add activity
-                </Button>
-              )}
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1.5 items-center">
+            <IconButton
+              aria-label="Previous"
+              icon={RiArrowLeftSLine}
+              variant="secondary"
+              title={`Previous ${dateStep}`}
+              onClick={() => move(-1)}
+            />
+            <DatePicker
+              aria-label="Selected date"
+              value={parseDate(date)}
+              onChange={(d) => {
+                if (d) go(d.toString());
+              }}
+            />
+            <IconButton
+              aria-label="Next"
+              icon={RiArrowRightSLine}
+              variant="secondary"
+              title={`Next ${dateStep}`}
+              onClick={() => move(1)}
+            />
+            {date !== now && (
+              <Button variant="ghost" onClick={() => go(now)}>
+                {w.demo ? "Demo day" : "Today"}
+              </Button>
+            )}
           </div>
-        )}
+          <div className="flex flex-wrap items-center gap-2">
+            {calendar && (
+              <>
+                <SegmentedControl
+                  aria-label="Timetable view"
+                  selectedKeys={[calendarView]}
+                  onSelectionChange={(keys) => {
+                    const key = [...keys][0];
+                    if (key && Object.hasOwn(calendarViews, key))
+                      changeCalendarView(key as CalendarView);
+                  }}
+                >
+                  {Object.entries(calendarViews).map(([id, label]) => (
+                    <SegmentedControlItem key={id} id={id}>
+                      {label}
+                    </SegmentedControlItem>
+                  ))}
+                </SegmentedControl>
+                <Button
+                  variant="secondary"
+                  leadingIcon={RiUpload2Line}
+                  onClick={upload}
+                >
+                  Import CSV
+                </Button>
+              </>
+            )}
+            {(calendar || page === "Overview") && (
+              <Button leadingIcon={RiAddLine} onClick={add}>
+                Add activity
+              </Button>
+            )}
+          </div>
+        </div>
         {children}
       </main>
     </div>

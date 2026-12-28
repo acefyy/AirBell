@@ -2,14 +2,27 @@
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { FileUpload } from "@/components/base/file-upload/file-upload";
-import { useState } from "react";
+import { useId, useState } from "react";
+import {
+  RiCalendarScheduleLine,
+  RiGroupLine,
+  RiMapPinLine,
+  RiWindyLine,
+} from "@remixicon/react";
+import {
+  SettingsModal,
+  type SettingsSection,
+} from "@/components/application/settings/settings-modal";
+import { cx } from "@/utils/cx";
 import { Button, Field, Modal } from "./ui";
 import {
   types,
   empty,
   school,
+  profile,
   day,
   type Activity,
+  type School,
   type Workspace,
 } from "@/lib/model";
 import { preview, template } from "@/lib/csv";
@@ -223,21 +236,62 @@ type Place = {
   longitude: number;
   timezone: string;
 };
+type SchoolSection = "school" | "schedule" | "air-quality" | "teachers";
+const settingsSections: SettingsSection<SchoolSection>[] = [
+  { id: "school", label: "School profile", icon: RiMapPinLine },
+  { id: "schedule", label: "Schedule", icon: RiCalendarScheduleLine },
+  { id: "air-quality", label: "Air quality", icon: RiWindyLine },
+  { id: "teachers", label: "Teachers", icon: RiGroupLine },
+];
+
+const fieldSection = {
+  name: "school",
+  city: "school",
+  lat: "school",
+  lon: "school",
+  zone: "school",
+  days: "schedule",
+  open: "schedule",
+  close: "schedule",
+  rooms: "schedule",
+  limit: "air-quality",
+  earlyYearsLimit: "air-quality",
+  restriction: "air-quality",
+} satisfies Record<keyof School, SchoolSection>;
+
 export function Settings({
   w,
   run,
   teachers = [],
+  dialog,
 }: {
   w?: Workspace;
   run: Run;
   teachers?: { name: string; id: string }[];
+  dialog?: { open: boolean; close: () => void; busy: boolean; error: string };
 }) {
-  const [s, set] = useState(w?.school || school),
+  const formId = useId();
+  const [section, selectSection] = useState<SchoolSection>("school"),
+    [saved, setSaved] = useState(""),
+    [validation, setValidation] = useState(""),
+    [s, setSchool] = useState(
+      w?.school ?? { ...school, city: "", lat: NaN, lon: NaN, zone: "" },
+    ),
     [places, results] = useState<Place[]>(),
     [locationSearch, setLocationSearch] = useState<
       "idle" | "searching" | "error"
     >("idle"),
     [teacher, change] = useState("");
+  const show = (id: SchoolSection) => !dialog || section === id;
+  const set = (value: School) => {
+    setSaved("");
+    setValidation("");
+    setSchool(value);
+  };
+  const report = async (args: Record<string, unknown>, message: string) => {
+    setSaved("");
+    if (await run(args)) setSaved(message);
+  };
   const field = (
     k: Exclude<keyof typeof s, "days">,
     label: string,
@@ -249,7 +303,7 @@ export function Settings({
       type={type}
       step={type === "number" ? "any" : undefined}
       required={required}
-      value={s[k]}
+      value={typeof s[k] === "number" && !Number.isFinite(s[k]) ? "" : s[k]}
       disabled={k === "city" && locationSearch === "searching"}
       onChange={(e) => {
         if (k === "city") {
@@ -263,148 +317,210 @@ export function Settings({
       }}
     />
   );
-  return (
-    <div className="panel settings">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run({ op: "profile", school: s });
-        }}
-      >
-        {field("name", "School name")}
-        <div className="row bottom">
-          {field("city", "Town or city")}
-          <Button
-            disabled={!s.city.trim() || locationSearch === "searching"}
-            onClick={async () => {
-              setLocationSearch("searching");
-              results(undefined);
-              try {
-                const response = await fetch(
-                  "/api/places?q=" + encodeURIComponent(s.city.trim()),
-                  { signal: AbortSignal.timeout(8000) },
-                );
-                if (!response.ok) throw Error("Location search failed");
-                results(await response.json());
-                setLocationSearch("idle");
-              } catch {
-                setLocationSearch("error");
-              }
-            }}
-          >
-            {locationSearch === "searching" ? "Searching..." : "Find location"}
-          </Button>
-        </div>
-        {locationSearch === "error" && (
-          <p className="error" role="status">
-            Location search is unavailable. Try again or enter the coordinates
-            and timezone manually.
-          </p>
-        )}
-        {places &&
-          (!places.length ? (
-            <small>
-              No matches available. Enter coordinates and timezone below.
-            </small>
-          ) : (
-            places.map((p) => (
-              <Button
-                key={p.latitude + "," + p.longitude}
-                onClick={() => {
-                  set({
-                    ...s,
-                    city: p.name,
-                    zone: p.timezone,
-                    lat: p.latitude,
-                    lon: p.longitude,
-                  });
-                  results(undefined);
-                }}
-              >
-                {[p.name, p.admin1, p.country].filter(Boolean).join(", ")}
-              </Button>
-            ))
-          ))}
-        <div className="pair">
-          {field("lat", "Latitude", "number")}
-          {field("lon", "Longitude", "number")}
-        </div>
-        {field("zone", "Timezone (IANA)")}
-        <p className="text-body-2-regular">
-          Confirm the coordinates and timezone before saving. Forecasts use the
-          coordinates shown above.
+  const content = (
+    <>
+      {dialog?.error && (
+        <p className="error mb-3" role="alert">
+          {dialog.error}
         </p>
-        <fieldset>
-          <legend>Teaching days</legend>
-          <div className="row wrap">
-            {Array.from({ length: 7 }, (_, j) => j + 1).map((i) => (
-              <Button
-                key={i}
-                aria-pressed={s.days.includes(i)}
-                variant={s.days.includes(i) ? "primary" : "secondary"}
-                onClick={() =>
+      )}
+      {validation && (
+        <p className="error mb-3" role="alert">
+          {validation}
+        </p>
+      )}
+      {saved && dialog && (
+        <p
+          className="mb-3 rounded-xl bg-accent-50 px-3 py-2 text-body-medium text-accent-700"
+          role="status"
+        >
+          {saved}
+        </p>
+      )}
+      {section !== "teachers" && (
+        <form
+          id={formId}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!dialog) {
+              void run({ op: "profile", school: s });
+              return;
+            }
+            const checked = profile.safeParse(s);
+            if (!checked.success) {
+              const issue = checked.error.issues[0];
+              const key = issue.path[0];
+              const target = Object.hasOwn(fieldSection, key ?? "")
+                ? fieldSection[key as keyof School]
+                : section;
+              selectSection(target);
+              setSaved("");
+              setValidation(issue.message);
+              return;
+            }
+            setValidation("");
+            void report(
+              { op: "profile", school: checked.data },
+              "Settings saved.",
+            );
+          }}
+        >
+          {show("school") && (
+            <>
+              {field("name", "School name")}
+              <div
+                className={cx(
+                  "row bottom",
+                  dialog && "max-sm:flex-col max-sm:items-stretch",
+                )}
+              >
+                {field("city", "Town or city")}
+                <Button
+                  disabled={!s.city.trim() || locationSearch === "searching"}
+                  onClick={async () => {
+                    setLocationSearch("searching");
+                    results(undefined);
+                    try {
+                      const response = await fetch(
+                        "/api/places?q=" + encodeURIComponent(s.city.trim()),
+                        { signal: AbortSignal.timeout(8000) },
+                      );
+                      if (!response.ok) throw Error("Location search failed");
+                      results(await response.json());
+                      setLocationSearch("idle");
+                    } catch {
+                      setLocationSearch("error");
+                    }
+                  }}
+                >
+                  {locationSearch === "searching"
+                    ? "Searching..."
+                    : "Find location"}
+                </Button>
+              </div>
+              {locationSearch === "error" && (
+                <p className="error" role="status">
+                  Location search is unavailable. Try again or enter the
+                  coordinates and timezone manually.
+                </p>
+              )}
+              {places &&
+                (!places.length ? (
+                  <small>
+                    No matches available. Enter coordinates and timezone below.
+                  </small>
+                ) : (
+                  places.map((p) => (
+                    <Button
+                      key={p.latitude + "," + p.longitude}
+                      onClick={() => {
+                        set({
+                          ...s,
+                          city: p.name,
+                          zone: p.timezone,
+                          lat: p.latitude,
+                          lon: p.longitude,
+                        });
+                        results(undefined);
+                      }}
+                    >
+                      {[p.name, p.admin1, p.country].filter(Boolean).join(", ")}
+                    </Button>
+                  ))
+                ))}
+              <div className={cx("pair", dialog && "max-[420px]:grid-cols-1")}>
+                {field("lat", "Latitude", "number")}
+                {field("lon", "Longitude", "number")}
+              </div>
+              {field("zone", "Timezone (IANA)")}
+              <p className="text-body-2-regular">
+                Confirm the coordinates and timezone before saving. Forecasts
+                use the coordinates shown above.
+              </p>
+            </>
+          )}
+          {show("schedule") && (
+            <>
+              <fieldset>
+                <legend>Teaching days</legend>
+                <div className="row wrap">
+                  {Array.from({ length: 7 }, (_, j) => j + 1).map((i) => (
+                    <Button
+                      key={i}
+                      aria-pressed={s.days.includes(i)}
+                      variant={s.days.includes(i) ? "primary" : "secondary"}
+                      onClick={() =>
+                        set({
+                          ...s,
+                          days: s.days.includes(i)
+                            ? s.days.filter((x) => x !== i)
+                            : [...s.days, i].sort(),
+                        })
+                      }
+                    >
+                      {day("2026-12-" + (20 + i)).toFormat("ccc")}
+                    </Button>
+                  ))}
+                </div>
+              </fieldset>
+              <div className={cx("pair", dialog && "max-[420px]:grid-cols-1")}>
+                {field("open", "Opening time", "time")}
+                {field("close", "Closing time", "time")}
+              </div>
+              {field(
+                "rooms",
+                "Suitable indoor spaces (comma separated)",
+                "text",
+                false,
+              )}
+            </>
+          )}
+          {show("air-quality") && (
+            <>
+              {field(
+                "limit",
+                "Review outdoor activities from US AQI (51–101)",
+                "number",
+              )}
+              <Field
+                label="Early-years review threshold (optional)"
+                type="number"
+                min={51}
+                max={s.limit - 1}
+                step={1}
+                value={s.earlyYearsLimit ?? ""}
+                onChange={(e) =>
                   set({
                     ...s,
-                    days: s.days.includes(i)
-                      ? s.days.filter((x) => x !== i)
-                      : [...s.days, i].sort(),
+                    earlyYearsLimit: e.target.value
+                      ? e.target.valueAsNumber
+                      : undefined,
                   })
                 }
-              >
-                {day("2026-12-" + (20 + i)).toFormat("ccc")}
-              </Button>
-            ))}
-          </div>
-        </fieldset>
-        <div className="pair">
-          {field("open", "Opening time", "time")}
-          {field("close", "Closing time", "time")}
-        </div>
-        {field(
-          "rooms",
-          "Suitable indoor spaces (comma separated)",
-          "text",
-          false,
-        )}
-        {field(
-          "limit",
-          "Review outdoor activities from US AQI (51–101)",
-          "number",
-        )}
-        <Field
-          label="Early-years review threshold (optional)"
-          type="number"
-          min={51}
-          max={s.limit - 1}
-          step={1}
-          value={s.earlyYearsLimit ?? ""}
-          onChange={(e) =>
-            set({
-              ...s,
-              earlyYearsLimit: e.target.value
-                ? e.target.valueAsNumber
-                : undefined,
-            })
-          }
-        />
-        <small>
-          Applies to activities marked Early years (ages 3–4). Enter a US AQI
-          threshold below the school threshold, or leave blank to use the school
-          threshold.
-        </small>
-        {field(
-          "restriction",
-          "Active local restriction (pauses outdoor suggestions)",
-          "text",
-          false,
-        )}
-        <Button type="submit" variant="primary">
-          {w ? "Save settings" : "Create school"}
-        </Button>
-      </form>
-      {w && !w.demo && (
-        <>
-          <h3>Teachers</h3>
+              />
+              <small>
+                Applies to activities marked Early years (ages 3–4). Enter a US
+                AQI threshold below the school threshold, or leave blank to use
+                the school threshold.
+              </small>
+              {field(
+                "restriction",
+                "Active local restriction (pauses outdoor suggestions)",
+                "text",
+                false,
+              )}
+            </>
+          )}
+          {!dialog && (
+            <Button type="submit" variant="primary">
+              {w ? "Save settings" : "Create school"}
+            </Button>
+          )}
+        </form>
+      )}
+      {w && !w.demo && show("teachers") && (
+        <div className="flex flex-col gap-3">
+          {!dialog && <h3>Teachers</h3>}
           <p>
             Confirm the account ID directly with the teacher before granting
             access to schedules and decisions.
@@ -415,23 +531,67 @@ export function Settings({
             onChange={(e) => change(e.target.value)}
           />
           <Button
-            disabled={!teacher.trim()}
+            className="self-start"
+            disabled={!teacher.trim() || dialog?.busy}
             onClick={async () => {
-              if (await run({ op: "invite", id: teacher.trim() })) change("");
+              setSaved("");
+              if (await run({ op: "invite", id: teacher.trim() })) {
+                change("");
+                setSaved("Teacher access granted.");
+              }
             }}
           >
             Grant access
           </Button>
+          {!teachers.length && (
+            <p className="text-body-2-regular text-text-secondary">
+              No teachers have access yet.
+            </p>
+          )}
           {teachers.map((t) => (
-            <div key={t.id} className="row spread">
-              {t.name}
-              <Button onClick={() => run({ op: "revoke", id: t.id })}>
+            <div
+              key={t.id}
+              className="row spread wrap rounded-xl border border-separator-border p-3"
+            >
+              <span className="min-w-0 wrap-anywhere">{t.name}</span>
+              <Button
+                disabled={dialog?.busy}
+                onClick={() =>
+                  report({ op: "revoke", id: t.id }, "Teacher access removed.")
+                }
+              >
                 Remove access
               </Button>
             </div>
           ))}
-        </>
+        </div>
       )}
-    </div>
+    </>
+  );
+  if (!dialog) return <div className="panel settings">{content}</div>;
+  return (
+    <SettingsModal
+      isOpen={dialog.open}
+      onClose={dialog.close}
+      sections={settingsSections.filter(
+        ({ id }) => id !== "teachers" || !w?.demo,
+      )}
+      selected={section}
+      onSelect={selectSection}
+      footer={
+        section !== "teachers" && (
+          <Button
+            form={formId}
+            type="submit"
+            variant="primary"
+            disabled={dialog.busy}
+          >
+            {dialog.busy ? "Saving…" : "Save settings"}
+          </Button>
+        )
+      }
+    >
+      {content}
+    </SettingsModal>
   );
 }

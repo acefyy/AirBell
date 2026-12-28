@@ -101,6 +101,7 @@ function Planner({
     [upload, importing] = useState(false),
     [busy, wait] = useState(false),
     [copiedAccount, setCopiedAccount] = useState(false),
+    [settings, setSettings] = useState({ open: false, session: 0 }),
     [calendarView, changeCalendarView] = useState<CalendarView>("month"),
     [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>("all");
   const started = useRef<"read" | "demo" | null>(null);
@@ -257,10 +258,16 @@ function Planner({
     );
   const s = w.school;
   const canNotify = role === "admin";
-  const visiblePage =
-    !canNotify && (page === "Settings" || page === "Notices")
-      ? "Overview"
-      : page;
+  const visiblePage = !canNotify && page === "Notices" ? "Overview" : page;
+  const settingsOpen = canNotify && settings.open;
+  function openSettings() {
+    fail("");
+    setSettings(({ session }) => ({ open: true, session: session + 1 }));
+  }
+  function closeSettings() {
+    fail("");
+    setSettings((current) => ({ ...current, open: false }));
+  }
   function navigate(p: Page) {
     show(p);
     window.scrollTo(0, 0);
@@ -302,8 +309,8 @@ function Planner({
 
   return (
     <>
-      {alert}
-      {busy && (
+      {!settingsOpen && alert}
+      {busy && !settingsOpen && (
         <div className="saving" role="status">
           Updating…
         </div>
@@ -319,6 +326,7 @@ function Planner({
           busy,
           go,
           navigate,
+          openSettings,
           changeCalendarView,
           exit,
         }}
@@ -437,12 +445,18 @@ function Planner({
           <DailyBrief {...props} version={data.version} />
         )}
         {visiblePage === "Impact" && <Impact {...props} />}
-        {visiblePage === "Settings" && (
-          <Settings w={w} teachers={teachers} run={run} />
-        )}
         {visiblePage === "Notices" && <Notices w={w} date={date} run={run} />}
         <Credit f={f} s={s} />
       </PlannerFrame>
+      {canNotify && settings.session > 0 && (
+        <Settings
+          key={settings.session}
+          w={w}
+          teachers={teachers}
+          run={run}
+          dialog={{ open: settingsOpen, close: closeSettings, busy, error }}
+        />
+      )}
       {planning && (
         <DayPlan {...{ w, f, date, run }} close={() => planDay(false)} />
       )}

@@ -142,6 +142,29 @@ try {
   await p.getByRole("dialog").waitFor({ state: "hidden" });
   await click("Open day agenda");
   await see("Daily agenda");
+  const settings = p.getByRole("dialog", { name: "Settings", exact: true });
+  const settingsSection = (name) =>
+    settings.getByRole("button", { name, exact: true }).click();
+  const schoolName = settings.getByLabel("School name", { exact: true });
+  await click("Menu");
+  await p.getByRole("dialog", { name: "Menu", exact: true })
+    .getByRole("button", { name: "Settings", exact: true }).click();
+  await settings.waitFor();
+  await snap("settings", 320);
+  const initialSchoolName = await schoolName.inputValue();
+  await schoolName.fill(initialSchoolName + " Test");
+  await settingsSection("Schedule");
+  await settings.getByRole("group", { name: "Teaching days" }).waitFor();
+  await settingsSection("Air quality");
+  await settings.getByLabel("Early-years review threshold (optional)").waitFor();
+  await settingsSection("School profile");
+  assert.equal(await schoolName.inputValue(), initialSchoolName + " Test");
+  await settingsSection("Save settings");
+  await settings.getByRole("status").filter({ hasText: "Settings saved." }).waitFor();
+  await settingsSection("Close settings");
+  await settings.waitFor({ state: "hidden" });
+  await see("Daily agenda");
+  await see("Dec 29, 2026");
   await click("Menu");
   await p.getByRole("dialog").getByRole("button", { name: "Overview" }).click();
   await click("Demo day");
@@ -181,6 +204,17 @@ try {
   await p.keyboard.press("Escape");
   await p.getByRole("dialog").waitFor({ state: "hidden" });
   await click("Timetable");
+  const settingsTrigger = p.getByRole("button", { name: "Settings", exact: true });
+  await settingsTrigger.click();
+  await settings.waitFor();
+  assert.equal(await schoolName.inputValue(), initialSchoolName + " Test");
+  await schoolName.fill(initialSchoolName);
+  await settingsSection("Save settings");
+  await settings.getByRole("status").filter({ hasText: "Settings saved." }).waitFor();
+  await settings.getByRole("button", { name: "Close settings", exact: true }).focus();
+  await p.keyboard.press("Escape");
+  await settings.waitFor({ state: "hidden" });
+  assert.ok(await settingsTrigger.evaluate((trigger) => document.activeElement === trigger));
   const views = p.getByRole("radiogroup", { name: "Timetable view" });
   const view = (name) => views.getByRole("radio", { name, exact: true }).click();
   const filters = p.getByRole("radiogroup", { name: "Show activities" });
