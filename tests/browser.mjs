@@ -33,8 +33,10 @@ async function snap(name, width = 1440) {
   );
 }
 try {
-  await p.goto(base);
+  const initial = await p.goto(base);
+  assert.match(await initial.text(), /data-phase="launching"/);
   const flight = p.locator(".pageFlight");
+  await flight.waitFor({ state: "hidden" });
   const phaseChanges = await flight.evaluateHandle((scene) => {
     const phases = [];
     new MutationObserver(() =>
@@ -59,7 +61,7 @@ try {
   await p.setViewportSize({ width: 390, height: 844 });
   await click("Open menu");
   await p
-    .getByRole("navigation")
+    .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "How it works" })
     .click();
   await p.waitForURL("**/#how");
@@ -92,7 +94,20 @@ try {
   await see("Copied");
   await p.locator("summary").first().click();
   await see("AirBell uses hourly US AQI");
-  await p.getByRole("link", { name: "Back to top" }).click();
+  const footer = p.getByRole("contentinfo");
+  const destinations = await footer
+    .getByRole("link")
+    .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+  for (const href of [
+    "#preview",
+    "#how",
+    "#faq",
+    "/planner?signup",
+    "/planner?signin",
+    "/planner?demo",
+  ])
+    assert.ok(destinations.includes(href), href);
+  await footer.getByRole("link", { name: "Back to top" }).click();
   await p.waitForURL("**/#top");
   assert.deepEqual(
     await phaseChanges.jsonValue(),
@@ -228,8 +243,23 @@ try {
   await dialog.getByText("12:00–12:20", { exact: false }).waitFor();
   await click("Approve 2 changes");
   await see("2 changes approved for this day");
-  await p.reload();
+  await p.emulateMedia({ reducedMotion: "no-preference" });
+  const delayWorkspace = async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+    await route.continue();
+  };
+  await p.route("**/api/workspace", delayWorkspace);
+  await Promise.all([
+    p.waitForRequest("**/api/workspace"),
+    p.reload({ waitUntil: "domcontentloaded" }),
+  ]);
+  assert.equal(await flight.getAttribute("data-phase"), "launching");
+  await p.waitForTimeout(2400);
+  assert.equal(await flight.getAttribute("data-phase"), "launching");
   await see("2 changes approved for this day");
+  await flight.waitFor({ state: "hidden" });
+  await p.unroute("**/api/workspace", delayWorkspace);
+  await p.emulateMedia({ reducedMotion: "reduce" });
   await click("View impact");
   await see("50 activity minutes preserved");
   await p.setViewportSize({ width: 1440, height: 900 });

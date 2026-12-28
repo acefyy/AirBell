@@ -163,10 +163,11 @@
     transform: translateY(-10px) rotate(-4deg);
   }
 }
-.pageFlight[data-phase="entering"] .flightCourse {
+.pageFlight:is([data-phase="entering"], [data-phase="launching"])
+  .flightCourse {
   animation: flightApproach 410ms cubic-bezier(0.18, 0.56, 0.26, 1) 90ms both;
 }
-.pageFlight[data-phase="entering"] .flightPlane {
+.pageFlight:is([data-phase="entering"], [data-phase="launching"]) .flightPlane {
   animation: flightBanking 410ms cubic-bezier(0.3, 0.1, 0.24, 1) 90ms both;
 }
 .pageFlight[data-phase="leaving"] .flightCourse {
@@ -235,7 +236,15 @@
     width: clamp(108px, 29vw, 172px);
   }
 }
-@media (prefers-reduced-motion: reduce), print {
+@media (prefers-reduced-motion: reduce) {
+  .pageFlight[data-phase]:not([data-phase="launching"]) {
+    display: none;
+  }
+  .pageFlight[data-phase="launching"] * {
+    animation: none;
+  }
+}
+@media print {
   .pageFlight[data-phase] {
     display: none;
   }

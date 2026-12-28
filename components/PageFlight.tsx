@@ -59,6 +59,7 @@ export function PageFlight({ children }: { children: ReactNode }) {
   const previousPath = useRef(pathname);
   const pending = useRef<(() => void) | null>(null);
   const timer = useRef<number>(0);
+  const launchStarted = useRef<number | null>(null);
 
   const reset = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -66,13 +67,30 @@ export function PageFlight({ children }: { children: ReactNode }) {
     if (scene.current) delete scene.current.dataset.phase;
   }, []);
 
-  const arrive = useCallback(() => {
+  const leave = useCallback(() => {
     const node = scene.current;
-    if (node?.dataset.phase !== "holding") return;
+    if (!node || !["launching", "holding"].includes(node.dataset.phase || ""))
+      return;
     window.clearTimeout(timer.current);
     node.dataset.phase = "leaving";
     timer.current = window.setTimeout(reset, 700);
   }, [reset]);
+
+  const arrive = useCallback(() => {
+    const node = scene.current;
+    if (node?.dataset.phase === "launching") {
+      if (!motionAllowed()) return reset();
+      // Let the plane finish its approach even when hydration is very fast.
+      launchStarted.current ??= performance.now();
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(
+        leave,
+        Math.max(0, 540 - (performance.now() - launchStarted.current)),
+      );
+    } else if (node?.dataset.phase === "holding") {
+      leave();
+    }
+  }, [leave, reset]);
 
   const cross = useCallback(() => {
     const navigate = pending.current;
@@ -82,7 +100,7 @@ export function PageFlight({ children }: { children: ReactNode }) {
     node.dataset.phase = "holding";
     window.clearTimeout(timer.current);
     // If a request stalls, expose the destination's own loading/retry UI.
-    timer.current = window.setTimeout(arrive, 2200);
+    timer.current = window.setTimeout(arrive, 22000);
     navigate();
   }, [arrive]);
 
@@ -110,9 +128,27 @@ export function PageFlight({ children }: { children: ReactNode }) {
     if (changed && node && !node.dataset.phase && motionAllowed()) {
       node.dataset.direction = pathname === "/" ? "back" : "forward";
       node.dataset.phase = "holding";
-      timer.current = window.setTimeout(arrive, 2200);
+      timer.current = window.setTimeout(arrive, 22000);
     }
-    if (pathname !== "/planner") arrive();
+    if (node?.dataset.phase === "launching")
+      launchStarted.current ??= performance.now();
+    if (pathname === "/planner") return;
+
+    // Wait for the eager landing artwork on the first visit. A slow asset
+    // can continue loading after a bounded wait.
+    if (
+      node?.dataset.phase === "launching" &&
+      document.readyState !== "complete" &&
+      motionAllowed()
+    ) {
+      window.addEventListener("load", arrive, { once: true });
+      const deadline = window.setTimeout(arrive, 2500);
+      return () => {
+        window.removeEventListener("load", arrive);
+        window.clearTimeout(deadline);
+      };
+    }
+    arrive();
   }, [pathname, arrive]);
 
   useEffect(() => {
@@ -120,27 +156,34 @@ export function PageFlight({ children }: { children: ReactNode }) {
     window.addEventListener("popstate", reset, true);
     return () => {
       window.removeEventListener("popstate", reset, true);
-      reset();
+      window.clearTimeout(timer.current);
     };
   }, [reset]);
 
   return (
     <DepartContext.Provider value={depart}>
-      <ArriveContext.Provider value={arrive}>{children}</ArriveContext.Provider>
-      <div
-        className="pageFlight"
-        aria-hidden="true"
-        ref={scene}
-        onAnimationEnd={(event) => {
-          if (!(event.target instanceof SVGSVGElement)) return;
-          const layer = event.target.dataset.layer;
-          if (layer === "sky" && event.animationName === "flightCover") cross();
-          if (layer === "mist" && event.animationName === "flightClear")
-            reset();
-        }}
-      >
-        <FlightScene />
-      </div>
+      <ArriveContext.Provider value={arrive}>
+        <div
+          className="pageFlight"
+          aria-hidden="true"
+          data-phase="launching"
+          ref={scene}
+          onAnimationEnd={(event) => {
+            if (!(event.target instanceof SVGSVGElement)) return;
+            const layer = event.target.dataset.layer;
+            if (layer === "sky" && event.animationName === "flightCover")
+              cross();
+            if (layer === "mist" && event.animationName === "flightClear")
+              reset();
+          }}
+        >
+          <FlightScene />
+        </div>
+        <noscript>
+          <style>{".pageFlight[data-phase] { display: none; }"}</style>
+        </noscript>
+        {children}
+      </ArriveContext.Provider>
     </DepartContext.Provider>
   );
 }

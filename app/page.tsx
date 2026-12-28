@@ -1,7 +1,8 @@
 import { FlightLink } from "@/components/PageFlight";
 import Image from "next/image";
-import { ArrowRight, ArrowUp, Play, Plus } from "lucide-react";
+import { ArrowRight, Play, Plus } from "lucide-react";
 import { Glide, Underline, Conversations } from "@/components/Paper";
+import { SiteFooter } from "@/components/SiteFooter";
 import { Brand } from "@/components/Brand";
 import {
   MenuLinks,
@@ -15,6 +16,7 @@ import "@fontsource/instrument-serif/latin-400-italic.css";
 import "@fontsource-variable/caveat";
 import "./landing.css";
 import "./paper.css";
+import "./footer.css";
 
 const questions = [
   [
@@ -57,103 +59,93 @@ const questions = [
 export default function Home() {
   const example = landingExample();
   return (
-    <main className="landing" id="top">
-      <a className="skip" href="#intro">
-        Skip to introduction
-      </a>
-      <section className="morning" aria-labelledby="headline">
-        <div className="landscape">
-          <Image alt="" src="/schoolyard.png" fill sizes="100vw" preload />
-        </div>
-        <Glide />
-        <header className="topbar">
-          <Brand />
-          <MenuLinks />
-          <div className="accountLinks">
-            <FlightLink href="/planner?signin">Sign in</FlightLink>
-            <FlightLink className="pill dark" href="/planner?signup">
-              Get started <ArrowRight />
-            </FlightLink>
+    <div className="landing" id="top">
+      <main>
+        <a className="skip" href="#intro">
+          Skip to introduction
+        </a>
+        <section className="morning" aria-labelledby="headline">
+          <div className="landscape">
+            <Image alt="" src="/schoolyard.png" fill sizes="100vw" preload />
           </div>
-        </header>
-        <div className="lead" id="intro" data-enter="">
-          <h1 id="headline">
-            <span>Plan outdoor time</span>{" "}
-            <span>
-              around{" "}
-              <em>
-                cleaner air.
-                <Underline />
-              </em>
-            </span>
-          </h1>
-          <p>
-            AirBell uses hourly air quality forecasts to help schools decide
-            when to play outside, reschedule or move indoors.
-          </p>
-          <div className="choices">
-            <FlightLink className="pill blue" href="/planner?signup">
-              Get started <ArrowRight />
-            </FlightLink>
-            <FlightLink className="pill light" href="/planner?demo">
-              <Play /> Try demo
-            </FlightLink>
+          <Glide />
+          <header className="topbar">
+            <Brand />
+            <MenuLinks />
+            <div className="accountLinks">
+              <FlightLink href="/planner?signin">Sign in</FlightLink>
+              <FlightLink className="pill dark" href="/planner?signup">
+                Get started <ArrowRight />
+              </FlightLink>
+            </div>
+          </header>
+          <div className="lead" id="intro" data-enter="">
+            <h1 id="headline">
+              <span>Plan outdoor time</span>{" "}
+              <span>
+                around{" "}
+                <em>
+                  cleaner air.
+                  <Underline />
+                </em>
+              </span>
+            </h1>
+            <p>
+              AirBell uses hourly air quality forecasts to help schools decide
+              when to play outside, reschedule or move indoors.
+            </p>
+            <div className="choices">
+              <FlightLink className="pill blue" href="/planner?signup">
+                Get started <ArrowRight />
+              </FlightLink>
+              <FlightLink className="pill light" href="/planner?demo">
+                <Play /> Try demo
+              </FlightLink>
+            </div>
           </div>
-        </div>
-        <SampleDay rows={example.rows} limit={example.limit} />
-      </section>
-      <Walkthrough example={example} />
-      <section
-        className="answers wrapWidth"
-        id="faq"
-        aria-labelledby="faqTitle"
-      >
-        <div>
-          <span className="kicker">FAQ</span>
-          <h2 id="faqTitle">
-            Questions from <br />
-            <em>school staff.</em>
-          </h2>
-          <Conversations />
-        </div>
-        <div className="questions">
-          {questions.map(([title, answer]) => (
-            <details key={title} name="questions">
-              <summary>
-                {title}
-                <Plus />
-              </summary>
-              <p>{answer}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-      <section className="closing" aria-labelledby="closing-title">
-        <ReturnFlight />
-        <Image src="/afternoon.png" alt="" fill sizes="100vw" />
-        <div>
-          <h2 id="closing-title">
-            Ready for <em>tomorrow?</em>
-          </h2>
-          <p>Try a school day in Okara. No account needed.</p>
-          <FlightLink className="pill dark" href="/planner?demo">
-            Open the demo <ArrowRight />
-          </FlightLink>
-        </div>
-      </section>
-      <footer className="siteEnd">
-        <div className="wrapWidth">
-          <Brand />
+          <SampleDay rows={example.rows} limit={example.limit} />
+        </section>
+        <Walkthrough example={example} />
+        <section
+          className="answers wrapWidth"
+          id="faq"
+          aria-labelledby="faqTitle"
+        >
           <div>
-            <a href="#how">How it works</a>
-            <FlightLink href="/planner?signup">Get started</FlightLink>
-            <FlightLink href="/planner?signin">Sign in</FlightLink>
-            <a href="#top" aria-label="Back to top">
-              <ArrowUp />
-            </a>
+            <span className="kicker">FAQ</span>
+            <h2 id="faqTitle">
+              Questions from <br />
+              <em>school staff.</em>
+            </h2>
+            <Conversations />
           </div>
-        </div>
-      </footer>
-    </main>
+          <div className="questions">
+            {questions.map(([title, answer]) => (
+              <details key={title} name="questions">
+                <summary>
+                  {title}
+                  <Plus />
+                </summary>
+                <p>{answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+        <section className="closing" aria-labelledby="closing-title">
+          <ReturnFlight />
+          <Image src="/afternoon.png" alt="" fill sizes="100vw" />
+          <div>
+            <h2 id="closing-title">
+              Ready for <em>tomorrow?</em>
+            </h2>
+            <p>Try a school day in Okara. No account needed.</p>
+            <FlightLink className="pill dark" href="/planner?demo">
+              Open the demo <ArrowRight />
+            </FlightLink>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

@@ -12,7 +12,6 @@ import {
 import { DailyBrief } from "@/components/DailyBrief";
 import { DayPlan } from "@/components/DayPlan";
 import { Overview } from "@/components/Overview";
-import { Spinner } from "@/components/base/spinner/spinner";
 import { Brand, Button } from "@/components/ui";
 import { Account } from "@/components/Account";
 import { Settings, Editor, Importer } from "@/components/Forms";
@@ -35,11 +34,12 @@ type Data = {
   account: string;
   teachers: { name: string; id: string }[];
 };
-async function request(payload: Record<string, unknown>) {
+async function request(payload: Record<string, unknown>, signal?: AbortSignal) {
   const r = await fetch("/api/workspace", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
+    signal,
   });
   if (r.status === 401) return null;
   const result = await r.json();
@@ -85,8 +85,9 @@ function Planner({
     if (started.current && (!demo || started.current === "demo")) return;
     started.current = demo ? "demo" : "read";
     const open = async () => {
-      if (entry !== "planner") await request({ op: "exit" });
-      return request({ op: demo ? "demo" : "read" });
+      const signal = AbortSignal.timeout(20000);
+      if (entry !== "planner") await request({ op: "exit" }, signal);
+      return request({ op: demo ? "demo" : "read" }, signal);
     };
     open()
       .then((d) => {
@@ -94,7 +95,13 @@ function Planner({
         if (demo) history.replaceState(null, "", "/planner");
         set(d);
       })
-      .catch((e) => fail(e.message));
+      .catch((e) =>
+        fail(
+          e.name === "TimeoutError"
+            ? "Opening the planner took too long. Please retry."
+            : e.message,
+        ),
+      );
   }, [demo, entry]);
   useEffect(() => {
     if (!data?.w || data.w.demo) return;
@@ -161,7 +168,7 @@ function Planner({
             <Button onClick={() => location.reload()}>Retry</Button>
           </>
         ) : (
-          <Spinner aria-label="Opening planner" />
+          <p role="status">Opening your planner…</p>
         )}
       </div>
     );

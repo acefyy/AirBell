@@ -21,7 +21,7 @@
   letter-spacing: -0.028em;
   line-height: 0.85;
 }
-.landing :is(nav, header, footer) a:hover {
+.landing header a:hover {
   color: var(--accent);
 }
 .landing :is(section, div)[id] {
@@ -74,8 +74,6 @@
 .finding,
 .timeChange,
 .stageView h3,
-.siteEnd div,
-.siteEnd a,
 .questions summary,
 .stageHeader {
   display: flex;
@@ -101,8 +99,7 @@
   font-weight: 580;
   letter-spacing: -0.02em;
 }
-.topbar .brand img,
-.siteEnd .brand img {
+.topbar .brand img {
   width: 126px;
 }
 .siteLinks > div {
@@ -236,8 +233,7 @@
 .previewMeta,
 .stageHeader,
 .questions summary,
-.timeChange,
-.siteEnd .wrapWidth {
+.timeChange {
   justify-content: space-between;
 }
 .previewHead {
@@ -570,25 +566,6 @@
 .questions a {
   text-decoration: underline;
 }
-.siteEnd {
-  background: white;
-  font-size: 14px;
-  font-weight: 550;
-  color: var(--navy);
-  padding: 26px 0;
-}
-.siteEnd div {
-  gap: 26px;
-}
-.siteEnd a {
-  min-height: 44px;
-}
-.siteEnd a:last-child {
-  justify-content: center;
-  width: 44px;
-  border-radius: 100%;
-  background: white;
-}
 @keyframes rise {
   from {
     opacity: 0;
@@ -889,17 +866,6 @@
   }
   .hourBars strong {
     font-size: 11px;
-  }
-  .siteEnd .wrapWidth {
-    flex-direction: column;
-    align-items: start;
-    gap: 14px;
-  }
-  .siteEnd .wrapWidth div {
-    gap: 10px;
-    font-size: 13px;
-    justify-content: space-between;
-    width: 100%;
   }
   .questions summary {
     min-height: 68px;
