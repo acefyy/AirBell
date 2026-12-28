@@ -409,3 +409,24 @@
     }
   }
 }
+
+@media print {
+  div:has(> main.workspace > .dailyBrief),
+  .workspace:has(> .dailyBrief),
+  .workspace .dailyBrief {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    border: none;
+  }
+  .workspace:has(> .dailyBrief) > :is(header, div, footer),
+  div:has(> main.workspace > .dailyBrief) > :not(main) {
+    display: none;
+  }
+  .dailyBrief {
+    margin: 1cm;
+  }
+  .dailyBrief > * {
+    margin-block: 1rem;
+  }
+}

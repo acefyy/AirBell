@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 const base = process.env.TEST_URL || "http://localhost:3000";
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || "chrome",
@@ -217,7 +217,86 @@ try {
     [],
     "Reduced motion skips the flight",
   );
-  console.log("Browser workflow passed");
+  // Start a fresh fictional school for the coordinated planner.
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.goto(base + "/planner?demo");
+  await click("Preview day plan");
+  const dialog = p.getByRole("dialog");
+  await dialog.getByText("95 fewer min").waitFor();
+  await dialog.getByText("Grade 6 PE", { exact: true }).click();
+  await dialog.getByText("50 fewer min").waitFor();
+  await dialog.getByText("12:00–12:20", { exact: false }).waitFor();
+  await click("Approve 2 changes");
+  await see("2 changes approved for this day");
+  await p.reload();
+  await see("2 changes approved for this day");
+  await click("View impact");
+  await see("50 activity minutes preserved");
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await click("Daily brief");
+  await see("Previously 07:30");
+  const download = p.waitForEvent("download");
+  await click("Download calendar");
+  const file = await download;
+  assert.equal(file.suggestedFilename(), "AirBell-2026-12-28.ics");
+  const ics = readFileSync(await file.path(), "utf8");
+  assert.match(ics, /LOCATION:Main hall/);
+  assert.match(ics, /STATUS:TENTATIVE/);
+  assert.doesNotMatch(ics, /School team/);
+  await p.emulateMedia({ media: "print" });
+  assert.equal(await p.getByRole("navigation").count(), 0);
+  const brief = await p.pdf({
+    format: "A4",
+    path: "screens/AirBell-staff-brief.pdf",
+  });
+  assert.equal(
+    brief.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length,
+    1,
+    "The six-activity demo should fit on one printed page",
+  );
+  await p.emulateMedia({ media: "screen" });
+  await snap("brief", 320);
+  await snap("brief", 1440);
+  await click("Impact");
+  await click("Parent notices");
+  await click("Create notice");
+  const message = await dialog
+    .getByRole("textbox", { name: /Public message/ })
+    .inputValue();
+  assert.match(message, /Morning assembly/);
+  assert.match(message, /12:00–12:20/);
+  assert.doesNotMatch(message, /Grade 6 PE|School team/);
+  await click("Save draft");
+  await click("Publish");
+  await see("Published");
+  await click("Next");
+  await see("No changes for this day");
+  await click("Demo day");
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.locator("aside nav button").filter({ hasText: "Review" }).click();
+  await click("Undo");
+  await click("Check notices");
+  await see("This link is still public");
+  assert.equal(await p.getByRole("button", { name: "Copy link" }).count(), 0);
+  await click("Unpublish");
+  await see("Create a fresh draft");
+  await click("Overview");
+  await p.getByText("45 min", { exact: true }).first().click();
+  await click("Add activity on Tue, 29 Dec at 14:00");
+  assert.equal(await p.getByLabel("First date").inputValue(), "2026-12-29");
+  assert.equal(
+    await p.getByLabel("Starts", { exact: true }).inputValue(),
+    "14:00",
+  );
+  assert.equal(
+    await p.getByLabel("Ends", { exact: true }).inputValue(),
+    "14:45",
+  );
+  await p.getByLabel("Activity name").fill("Garden science");
+  await click("Save activity");
+  await see("Dec 29, 2026");
+  await see("Garden science");
+  console.log("Browser workflow and coordinated day plan passed");
 } catch (e) {
   console.log((await p.locator("body").innerText()).slice(-600));
   throw e;

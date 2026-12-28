@@ -9,6 +9,7 @@ import {
   RiMegaphoneLine,
   RiBarChartBoxLine,
 } from "@remixicon/react";
+import { DailyBrief } from "@/components/DailyBrief";
 import { DayPlan } from "@/components/DayPlan";
 import { Overview } from "@/components/Overview";
 import { Spinner } from "@/components/base/spinner/spinner";
@@ -315,6 +316,9 @@ function Planner({
           </>
         )}
         {page === "Review" && <Review {...props} run={run} />}
+        {page === "Daily brief" && (
+          <DailyBrief {...props} version={data.version} />
+        )}
         {page === "Impact" && <Impact {...props} />}
         {page === "Settings" && (
           <Settings w={w} teachers={teachers} run={run} />

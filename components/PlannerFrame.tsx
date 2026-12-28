@@ -4,6 +4,7 @@ import {
   RiLayoutGridLine,
   RiCalendar2Line,
   RiListCheck3,
+  RiFileList3Line,
   RiMegaphoneLine,
   RiBarChartBoxLine,
   RiSettings3Line,
@@ -44,6 +45,7 @@ const nav = [
   ["Overview", RiLayoutGridLine],
   ["Timetable", RiCalendar2Line],
   ["Review", RiListCheck3],
+  ["Daily brief", RiFileList3Line],
   ["Notices", RiMegaphoneLine],
   ["Impact", RiBarChartBoxLine],
   ["Settings", RiSettings3Line],
@@ -133,7 +135,7 @@ export function PlannerFrame({
   const events = on(w.items, date);
   return (
     <div className="bg-background-full min-h-dvh flex p-3 gap-6 sm:p-4 xl:gap-8">
-      <div className="sticky top-4 hidden h-[calc(100dvh-2rem)] shrink-0 lg:block">
+      <div className="sticky top-4 hidden h-[calc(100dvh-2rem)] shrink-0 lg:block print:hidden">
         <DashboardSidebar {...sidebar} />
       </div>
       <Drawer

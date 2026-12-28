@@ -1,0 +1,146 @@
+"use client";
+import {
+  RiDownload2Line,
+  RiPrinterLine,
+  RiArrowRightLine,
+  RiBuildingLine,
+  RiSunLine,
+} from "@remixicon/react";
+import { Button } from "@/components/base/buttons/button";
+import { Chip } from "@/components/base/badges/chip";
+import { day, type Workspace, type Forecast } from "@/lib/model";
+import { briefRows, calendarFile } from "@/lib/brief";
+import { source, summary } from "@/lib/engine";
+import { DateTime } from "luxon";
+
+export function DailyBrief({
+  w,
+  f,
+  date,
+  version,
+  review,
+}: {
+  w: Workspace;
+  f: Forecast;
+  date: string;
+  version: number;
+  review: (d: string) => void;
+}) {
+  const rows = briefRows(w, f, date);
+  const approved = rows.filter((r) => r.change).length;
+  const count = rows.filter((r) => r.pending).length;
+  function download() {
+    const file = new Blob([calendarFile(w, f, date, version)], {
+      type: "text/calendar;charset=utf-8",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = "AirBell-" + date + ".ics";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }
+  return (
+    <>
+      <div className="row spread wrap print:hidden">
+        <p className="text-body-2-regular">
+          Exports are snapshots. Staff names and private notes are excluded.
+        </p>
+        {rows.length > 0 && (
+          <div className="row wrap">
+            <Button
+              variant="secondary"
+              leadingIcon={RiDownload2Line}
+              onClick={download}
+            >
+              Download calendar
+            </Button>
+            <Button leadingIcon={RiPrinterLine} onClick={() => window.print()}>
+              Print or save PDF
+            </Button>
+          </div>
+        )}
+      </div>
+      <article className="panel dailyBrief">
+        <div className="row spread wrap">
+          <div className="flex flex-col gap-1">
+            <span className="text-body-2-medium text-accent-600">
+              {w.demo ? "Fictional demo · " : ""}
+              {w.school.name}
+            </span>
+            <h2>{day(date).toFormat("cccc, d LLLL yyyy")}</h2>
+            <p className="text-body-2-regular">
+              {w.school.open}–{w.school.close} · {w.school.zone}
+            </p>
+          </div>
+          <div className="row wrap">
+            <Chip color="blue">
+              {approved} approved {approved === 1 ? "change" : "changes"}
+            </Chip>
+            <Chip color={count ? "orange" : "neutral"}>{count} pending</Chip>
+          </div>
+        </div>
+        {count > 0 && (
+          <div className="row spread wrap bg-background-secondary-default p-3 rounded-xl">
+            <p>Review flagged activities before using this timetable.</p>
+            <Button
+              variant="secondary"
+              size="small"
+              className="print:hidden"
+              trailingIcon={RiArrowRightLine}
+              onClick={() => review(date)}
+            >
+              Open review
+            </Button>
+          </div>
+        )}
+        {!rows.length && <p>No activities scheduled for this date.</p>}
+        <ol>
+          {rows.map(({ a, pending, air, change }) => {
+            const Icon = a.outdoor ? RiSunLine : RiBuildingLine;
+            return (
+              <li
+                key={a.id}
+                className="flex flex-wrap items-start gap-3 sm:gap-5 py-4 border-t border-separator-border break-inside-avoid"
+              >
+                <span className="tabular-nums text-body-medium">
+                  {a.start}–{a.end}
+                </span>
+                <div className="min-w-0 grow basis-48 flex flex-col gap-1">
+                  <span className="text-body-medium">{a.name}</span>
+                  <span className="text-body-2-regular flex items-center gap-1 text-text-secondary">
+                    <Icon aria-hidden className="size-4 shrink-0" />
+                    {air}
+                    {a.room && " · " + a.room}
+                    {a.outdoor && " · " + a.intensity}
+                  </span>
+                  {change && (
+                    <p className="text-body-2-regular">
+                      Previously {summary(change.before)}
+                    </p>
+                  )}
+                </div>
+                <div className="row wrap">
+                  {change && <Chip color="blue">{change.action}</Chip>}
+                  {pending && <Chip color="orange">Review needed</Chip>}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="text-caption-1-regular text-text-secondary break-inside-avoid">
+          AirBell · {source(w.demo)}
+          {!f.hours.length
+            ? " · Unavailable"
+            : !f.demo
+              ? " · Retrieved " +
+                DateTime.fromMillis(f.at, { zone: w.school.zone }).toFormat(
+                  "d LLL HH:mm",
+                )
+              : ""}{" "}
+          · School review threshold {w.school.limit} US AQI. Check local orders
+          and current conditions before activities.
+        </p>
+      </article>
+    </>
+  );
+}
