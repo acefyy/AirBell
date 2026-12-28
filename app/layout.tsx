@@ -1,6 +1,7 @@
 import "@fontsource-variable/inter";
 import "./globals.css";
 import "./flight.css";
+import { AppInstall } from "@/components/AppInstall";
 import { PageFlight } from "@/components/PageFlight";
 export const metadata = {
   title: "AirBell · School air quality planner",
@@ -12,7 +13,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-type="saas">
       <body>
-        <PageFlight>{children}</PageFlight>
+        <AppInstall>
+          <PageFlight>{children}</PageFlight>
+        </AppInstall>
       </body>
     </html>
   );

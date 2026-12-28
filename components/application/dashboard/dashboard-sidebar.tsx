@@ -1,5 +1,6 @@
 "use client";
 // BoardUI's flat sidebar, customized for a single AirBell school.
+import { useInstallApp } from "@/components/AppInstall";
 import {
   useState,
   useId,
@@ -13,6 +14,7 @@ import {
   RiLogoutBoxRLine,
   RiCloseLine,
   RiQuestionLine,
+  RiDownloadLine,
 } from "@remixicon/react";
 import { useTemplateCopy } from "@/components/foundations/template-copy/template-copy";
 import {
@@ -204,6 +206,7 @@ export function DashboardSidebar({
   exit,
 }: Props) {
   const [collapsed, setCollapsed] = useState(false);
+  const install = useInstallApp();
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
   const fade = useScrollFade();
   const flat = mobile;
@@ -334,6 +337,14 @@ export function DashboardSidebar({
             )}
             <nav aria-label="School">
               {items.filter((i) => i.label === "Settings").map(nav)}
+              {install &&
+                nav({
+                  label: "Install AirBell",
+                  icon: RiDownloadLine,
+                  onClick: () => {
+                    void install();
+                  },
+                })}
               {nav({
                 label: "Help & FAQ",
                 icon: RiQuestionLine,

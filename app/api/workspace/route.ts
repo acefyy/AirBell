@@ -11,7 +11,8 @@ import { authorize } from "@/lib/access";
 import { z } from "zod";
 const id = z.uuid();
 const command = z.discriminatedUnion("op", [
-  z.object({ op: z.enum(["read", "demo", "exit"]) }),
+  z.object({ op: z.literal("read"), refresh: z.boolean().optional() }),
+  z.object({ op: z.enum(["demo", "exit"]) }),
   z.object({ op: z.literal("profile"), school: profile }),
   z.object({ op: z.literal("save"), items: z.array(activity).min(1).max(200) }),
   z.object({ op: z.enum(["remove", "undo", "publish", "withdraw"]), id }),
@@ -39,7 +40,7 @@ const command = z.discriminatedUnion("op", [
   }),
   z.object({
     op: z.enum(["invite", "revoke"]),
-    id: z.string().min(1).max(150),
+    id: z.string().trim().min(1).max(150),
   }),
 ]);
 const reply = (data: unknown, status = 200) =>
@@ -163,11 +164,16 @@ export async function POST(r: Request) {
         );
       if (c.op === "undo") undo(w, c.id);
       if (c.op === "draft") {
+        const current = applied(w);
+        const selected = current.filter((h) => c.decisions.includes(h.id));
         if (
-          c.decisions.some((d) => !applied(w).some((h) => h.id === d)) ||
+          new Set(selected.map((h) => h.before.date)).size !== 1 ||
+          outdatedNotice(c, current) ||
           w.notices.some((n) => n.id === c.id && n.published)
         )
-          throw Error("Choose approved changes and an unpublished draft");
+          throw Error(
+            "Use all approved changes for one day and an unpublished draft.",
+          );
         w.notices = w.notices.filter((n) => n.id !== c.id);
         w.notices.unshift({
           id: c.id,
@@ -216,7 +222,10 @@ export async function POST(r: Request) {
               .select()
               .from(user)
               .where(eq(user.id, c.id));
-            if (!person) throw Error("Check the teacher account ID");
+            if (!person?.emailVerified)
+              throw Error(
+                "Check the teacher account ID and email verification",
+              );
             await tx
               .insert(members)
               .values({ userId: person.id, school, role: "teacher" });
@@ -247,7 +256,7 @@ export async function POST(r: Request) {
       version,
       role,
       teachers,
-      f: await forecast(w.school, w.demo),
+      f: await forecast(w.school, w.demo, c.op === "read" && c.refresh),
       email: session?.user.email,
       account: session?.user.id,
     });

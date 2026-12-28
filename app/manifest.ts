@@ -3,6 +3,10 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "AirBell School Planner",
     short_name: "AirBell",
+    description:
+      "Plan outdoor school activities around the air quality forecast.",
+    id: "/",
+    scope: "/",
     display: "standalone",
     start_url: "/",
     background_color: "#f8fafc",

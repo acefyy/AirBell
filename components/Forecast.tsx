@@ -17,7 +17,7 @@ import {
 } from "recharts";
 import { DateTime } from "luxon";
 import { category, source } from "@/lib/engine";
-import { minutes, type School, type Forecast } from "@/lib/model";
+import { type School, type Forecast } from "@/lib/model";
 import { tone } from "@/lib/aqi-tone";
 export function ForecastChart({
   f,
@@ -31,25 +31,27 @@ export function ForecastChart({
   const [metric, select] = useState<"aqi" | "pm" | "dust">("aqi");
   const labels = { aqi: "US AQI", pm: "PM₂.₅", dust: "PM₁₀" };
   const local = (t: number) => DateTime.fromMillis(t, { zone: s.zone });
+  const start = DateTime.fromISO(date + "T" + s.open, {
+    zone: s.zone,
+  }).toMillis();
+  const end = DateTime.fromISO(date + "T" + s.close, {
+    zone: s.zone,
+  }).toMillis();
   const data = f.hours
-    .map((h) => ({
-      ...h,
-      time: local(h.t).toFormat("HH:mm"),
-      date: local(h.t).toISODate(),
-    }))
-    .filter(
-      (h) =>
-        h.date === date &&
-        minutes(h.time) >= minutes(s.open) - 59 &&
-        h.time < s.close,
-    );
+    .filter((h) => h.t < end && h.t + 3600000 > start)
+    .map((h) => ({ ...h, time: local(h.t).toFormat("HH:mm") }));
+  const incomplete =
+    data.length > 0 &&
+    (data[0].t > start ||
+      data.at(-1)!.t + 3600000 < end ||
+      data.some((h) => h[metric] === null));
   const current =
     data.find((h) => h.t <= f.at && h.t + 3600000 > f.at) || data[0];
   const q = current?.aqi ?? null;
   return (
     <section className="panel chart">
       <div className="row spread wrap">
-        <h2>Air quality</h2>
+        <h2>Air quality forecast</h2>
         <SegmentedControl
           aria-label="Pollutant"
           selectedKeys={[metric]}
@@ -147,6 +149,11 @@ export function ForecastChart({
               </AreaChart>
             </ResponsiveContainer>
           </div>
+          {incomplete && (
+            <p className="text-body-2-medium text-text-secondary">
+              Some school hours have no {labels[metric]} forecast.
+            </p>
+          )}
           <p className="text-caption-1-regular text-text-secondary">
             {s.open}–{s.close} ·{" "}
             {metric === "aqi"

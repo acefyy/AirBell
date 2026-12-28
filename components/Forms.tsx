@@ -215,6 +215,9 @@ export function Settings({
 }) {
   const [s, set] = useState(w?.school || school),
     [places, results] = useState<Place[]>(),
+    [locationSearch, setLocationSearch] = useState<
+      "idle" | "searching" | "error"
+    >("idle"),
     [teacher, change] = useState("");
   const field = (
     k: Exclude<keyof typeof s, "days">,
@@ -228,12 +231,17 @@ export function Settings({
       step={type === "number" ? "any" : undefined}
       required={required}
       value={s[k]}
-      onChange={(e) =>
+      disabled={k === "city" && locationSearch === "searching"}
+      onChange={(e) => {
+        if (k === "city") {
+          results(undefined);
+          setLocationSearch("idle");
+        }
         set({
           ...s,
           [k]: type === "number" ? e.target.valueAsNumber : e.target.value,
-        })
-      }
+        });
+      }}
     />
   );
   return (
@@ -248,21 +256,32 @@ export function Settings({
         <div className="row bottom">
           {field("city", "Town or city")}
           <Button
+            disabled={!s.city.trim() || locationSearch === "searching"}
             onClick={async () => {
+              setLocationSearch("searching");
+              results(undefined);
               try {
-                results(
-                  await (
-                    await fetch("/api/places?q=" + encodeURIComponent(s.city))
-                  ).json(),
+                const response = await fetch(
+                  "/api/places?q=" + encodeURIComponent(s.city.trim()),
+                  { signal: AbortSignal.timeout(8000) },
                 );
+                if (!response.ok) throw Error("Location search failed");
+                results(await response.json());
+                setLocationSearch("idle");
               } catch {
-                results([]);
+                setLocationSearch("error");
               }
             }}
           >
-            Find location
+            {locationSearch === "searching" ? "Searching..." : "Find location"}
           </Button>
         </div>
+        {locationSearch === "error" && (
+          <p className="error" role="status">
+            Location search is unavailable. Try again or enter the coordinates
+            and timezone manually.
+          </p>
+        )}
         {places &&
           (!places.length ? (
             <small>
@@ -292,6 +311,10 @@ export function Settings({
           {field("lon", "Longitude", "number")}
         </div>
         {field("zone", "Timezone (IANA)")}
+        <p className="text-body-2-regular">
+          Confirm the coordinates and timezone before saving. Forecasts use the
+          coordinates shown above.
+        </p>
         <fieldset>
           <legend>Teaching days</legend>
           <div className="row wrap">
@@ -352,8 +375,10 @@ export function Settings({
             onChange={(e) => change(e.target.value)}
           />
           <Button
-            disabled={!teacher}
-            onClick={() => run({ op: "invite", id: teacher })}
+            disabled={!teacher.trim()}
+            onClick={async () => {
+              if (await run({ op: "invite", id: teacher.trim() })) change("");
+            }}
           >
             Grant access
           </Button>

@@ -75,6 +75,7 @@ export type Decision = {
   action: string;
   status: "Approved" | "Rejected" | "Undone";
   reason: string;
+  proposal?: string;
   at: number;
   impact: [number, number];
   snapshot: Forecast;

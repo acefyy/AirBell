@@ -12,7 +12,13 @@ import { source, applied, outdatedNotice } from "@/lib/engine";
 import { day, today, type Notice, type Workspace } from "@/lib/model";
 import { Brand, Button, Field, Modal } from "./ui";
 import type { Run } from "./Forms";
-export function PublicNotice({ n }: { n: Notice }) {
+export function PublicNotice({
+  n,
+  outdated = false,
+}: {
+  n: Notice;
+  outdated?: boolean;
+}) {
   return (
     <div className="paper">
       <Brand />
@@ -20,6 +26,12 @@ export function PublicNotice({ n }: { n: Notice }) {
         {n.demo ? "Fictional school demo · " : ""}
         {n.school} · {n.date}
       </small>
+      {outdated && (
+        <p role="alert" className="error">
+          This notice may be outdated. Contact your school for the current
+          timetable.
+        </p>
+      )}
       <h1>{n.title}</h1>
       <p className="whitespace-pre-wrap">{n.body}</p>
       <Button className="print:hidden" onClick={() => window.print()}>
@@ -62,7 +74,9 @@ export function Notices({
               "–" +
               b.end +
               ") → " +
-              (a!.outdoor ? a!.intensity + " activity outdoors" : "Indoors") +
+              (a!.outdoor
+                ? a!.intensity + " activity outdoors"
+                : "Indoors" + (a!.room ? " in " + a!.room : "")) +
               " at " +
               a!.start +
               "–" +

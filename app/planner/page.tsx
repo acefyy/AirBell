@@ -15,12 +15,22 @@ import { Overview } from "@/components/Overview";
 import { Brand, Button } from "@/components/ui";
 import { Account } from "@/components/Account";
 import { Settings, Editor, Importer } from "@/components/Forms";
-import { Agenda, Week, Review, Impact, pending } from "@/components/Schedule";
+import {
+  Agenda,
+  Week,
+  Review,
+  Impact,
+  pending,
+  ScheduleFilterControl,
+  type ScheduleFilter,
+} from "@/components/Schedule";
 import { Credit } from "@/components/Forecast";
 import { Notices } from "@/components/Notices";
 import {
   today,
   empty,
+  minutes,
+  clock,
   type Activity,
   type Workspace,
   type Forecast,
@@ -77,7 +87,9 @@ function Planner({
     [planning, planDay] = useState(false),
     [upload, importing] = useState(false),
     [busy, wait] = useState(false),
-    [weekly, week] = useState(true);
+    [copiedAccount, setCopiedAccount] = useState(false),
+    [weekly, week] = useState(true),
+    [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>("all");
   const started = useRef<"read" | "demo" | null>(null);
   usePageReady((data !== undefined && !demo) || !!error);
   useEffect(() => {
@@ -144,14 +156,24 @@ function Planner({
     }
   }
   async function exit() {
-    if (data?.w?.demo) await request({ op: "exit" });
-    else
-      await fetch("/api/auth/sign-out", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-    depart(() => router.replace("/"), true);
+    if (busy) return;
+    wait(true);
+    try {
+      if (data?.w?.demo) await request({ op: "exit" });
+      else {
+        const response = await fetch("/api/auth/sign-out", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        if (!response.ok) throw Error("Could not sign out. Please try again.");
+      }
+      depart(() => router.replace("/"), true);
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Could not sign out.");
+    } finally {
+      wait(false);
+    }
   }
   const alert = error && (
     <button className="alert" role="alert" onClick={() => fail("")}>
@@ -196,13 +218,33 @@ function Planner({
           Joining as a teacher? Give your administrator this account ID, then
           refresh.
         </p>
-        <code>{data.account}</code>
+        <div className="row wrap">
+          <code className="break-all">{data.account}</code>
+          <Button
+            size="small"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(data.account);
+                setCopiedAccount(true);
+              } catch {
+                prompt("Copy your account ID", data.account);
+              }
+            }}
+          >
+            {copiedAccount ? "Copied" : "Copy account ID"}
+          </Button>
+        </div>
         <Button onClick={() => run({ op: "read" })}>Refresh membership</Button>
         <Settings run={run} />
         <Button onClick={exit}>Sign out</Button>
       </main>
     );
   const s = w.school;
+  const canNotify = role === "admin";
+  const visiblePage =
+    !canNotify && (page === "Settings" || page === "Notices")
+      ? "Overview"
+      : page;
   function navigate(p: Page) {
     show(p);
     window.scrollTo(0, 0);
@@ -220,13 +262,23 @@ function Planner({
     openPlan: () => planDay(true),
   };
   const count = pending(w, f, date).length;
-  const calendar = page === "Timetable";
+  const addActivity = (d: string) => {
+    const start = Math.min(
+      Math.max(minutes(s.open), minutes("08:00")),
+      Math.max(minutes(s.open), minutes(s.close) - 30),
+    );
+    edit({
+      ...empty(d),
+      start: clock(start),
+      end: clock(Math.min(minutes(s.close), start + 30)),
+    });
+  };
+  const calendar = visiblePage === "Timetable";
   const current = applied(w);
   const approved = current.filter((h) => h.before.date === date);
   const outdated = w.notices.some(
     (n) => n.published && outdatedNotice(n, current),
   );
-  const canNotify = role === "admin";
 
   return (
     <>
@@ -241,7 +293,7 @@ function Planner({
           w,
           role,
           date,
-          page,
+          page: visiblePage,
           count,
           weekly,
           busy,
@@ -251,8 +303,8 @@ function Planner({
           exit,
         }}
         account={data.email}
-        refresh={() => run({ op: "read" })}
-        add={() => edit(empty(date))}
+        refresh={() => run({ op: "read", refresh: true })}
+        add={() => addActivity(date)}
         upload={() => importing(true)}
         edit={props.edit}
       >
@@ -264,13 +316,15 @@ function Planner({
         {s.restriction && (
           <p className="error">Local restriction · {s.restriction}</p>
         )}
-        {canNotify && outdated && page !== "Notices" && (
+        {canNotify && outdated && visiblePage !== "Notices" && (
           <div role="alert" className="error row spread wrap">
             A public notice refers to a schedule that has changed.
             <Button onClick={() => navigate("Notices")}>Check notices</Button>
           </div>
         )}
-        {(page === "Overview" || page === "Review" || page === "Impact") &&
+        {(visiblePage === "Overview" ||
+          visiblePage === "Review" ||
+          visiblePage === "Impact") &&
           approved.length > 0 && (
             <div
               role="status"
@@ -285,7 +339,7 @@ function Planner({
                 approved for this day
               </div>
               <div className="row wrap">
-                {page !== "Impact" && (
+                {visiblePage !== "Impact" && (
                   <Button
                     size="small"
                     variant="ghost"
@@ -307,7 +361,7 @@ function Planner({
               </div>
             </div>
           )}
-        {page === "Overview" && (
+        {visiblePage === "Overview" && (
           <Overview
             {...props}
             add={(d, start, end) => edit({ ...empty(d), start, end })}
@@ -316,21 +370,35 @@ function Planner({
         )}
         {calendar && (
           <>
-            {weekly && <Week {...props} />}
+            <ScheduleFilterControl
+              filter={scheduleFilter}
+              change={setScheduleFilter}
+            />
+            {weekly && (
+              <Week
+                {...props}
+                filter={scheduleFilter}
+                add={addActivity}
+                openDay={(d) => {
+                  go(d);
+                  week(false);
+                }}
+              />
+            )}
             <div className={weekly ? "mobileAgenda" : ""}>
-              <Agenda {...props} />
+              <Agenda {...props} filter={scheduleFilter} />
             </div>
           </>
         )}
-        {page === "Review" && <Review {...props} run={run} />}
-        {page === "Daily brief" && (
+        {visiblePage === "Review" && <Review {...props} run={run} />}
+        {visiblePage === "Daily brief" && (
           <DailyBrief {...props} version={data.version} />
         )}
-        {page === "Impact" && <Impact {...props} />}
-        {page === "Settings" && (
+        {visiblePage === "Impact" && <Impact {...props} />}
+        {visiblePage === "Settings" && (
           <Settings w={w} teachers={teachers} run={run} />
         )}
-        {page === "Notices" && <Notices w={w} date={date} run={run} />}
+        {visiblePage === "Notices" && <Notices w={w} date={date} run={run} />}
         <Credit f={f} s={s} />
       </PlannerFrame>
       {planning && (

@@ -169,6 +169,23 @@ try {
   await p.getByRole("dialog").waitFor({ state: "hidden" });
   await click("Timetable");
   for (const n of [320, 390, 768, 1024, 1440]) await snap("week", n);
+  const filters = p.getByRole("radiogroup", { name: "Show activities" });
+  for (const [label, count] of [
+    ["Needs review", 13],
+    ["Indoor", 10],
+    ["Outdoor", 20],
+    ["All", 30],
+  ]) {
+    await filters.getByRole("radio", { name: label, exact: true }).click();
+    assert.equal(await p.locator(".calendarColumn .lesson").count(), count);
+  }
+  await p
+    .getByRole("button", { name: "Open daily agenda for Tuesday 29 Dec" })
+    .click();
+  await see("Daily agenda");
+  await see("Dec 29, 2026");
+  await click("Demo day");
+  await p.getByText("Week", { exact: true }).first().click();
   await click("Add activity");
   await p.getByLabel("Activity name").fill("New event");
   await click("Save activity");
@@ -299,6 +316,9 @@ try {
   await click("Save draft");
   await click("Publish");
   await see("Published");
+  const publicNotice = await p
+    .getByRole("link", { name: "View notice" })
+    .getAttribute("href");
   await click("Next");
   await see("No changes for this day");
   await click("Demo day");
@@ -307,6 +327,10 @@ try {
   await click("Undo");
   await click("Check notices");
   await see("This link is still public");
+  assert.equal((await pub.goto(publicNotice)).status(), 200);
+  await pub
+    .getByText("This notice may be outdated.", { exact: false })
+    .waitFor();
   assert.equal(await p.getByRole("button", { name: "Copy link" }).count(), 0);
   await click("Unpublish");
   await see("Create a fresh draft");

@@ -290,43 +290,149 @@
     margin-top: -18px;
   }
   .week {
-    display: grid;
-    gap: 0;
+    gap: 10px;
+    padding: 14px;
+  }
+  .calendarScroll {
     overflow: auto;
-    padding: 12px;
+    max-height: min(76vh, 800px);
+    border: 1px solid var(--color-border-button-default);
+    border-radius: 14px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scroll-padding-block-start: 84px;
+    scroll-padding-inline-start: 64px;
+  }
+  .calendarGrid {
+    display: grid;
     align-items: stretch;
+    min-width: 100%;
   }
-  .day {
+  .calendarTimeHeader,
+  .calendarDayHeader {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--color-background-primary-default);
     padding: 10px;
-    font-weight: 600;
-    border-radius: var(--control-radius);
+    border-bottom: 1px solid var(--edge);
+    border-inline-end: 1px solid var(--edge);
   }
-  .cell,
-  .week > .contents > small {
+  .calendarTimeHeader {
+    display: grid;
+    place-content: center;
+    font-size: 12px;
+    color: var(--muted);
+    inset-inline-start: 0;
+    z-index: 4;
+  }
+  .calendarDayHeader {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .calendarDayLabel {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 22px;
+    line-height: 1;
+    text-align: start;
+    border-radius: 6px;
+  }
+  .calendarDayLabel small {
+    font-size: 13px;
+    color: inherit;
+  }
+  .calendarDayLabel:hover,
+  .calendarReviewLink:hover {
+    color: var(--deep);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .calendarReviewLink {
+    color: var(--deep);
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: start;
+    width: fit-content;
+  }
+  .calendarSelected {
+    background-color: var(--soft);
+  }
+  .calendarTimes {
+    position: sticky;
+    inset-inline-start: 0;
+    background: var(--color-background-primary-default);
+    z-index: 2;
+    border-inline-end: 1px solid var(--edge);
+  }
+  .calendarTimes span {
+    position: absolute;
+    inset-inline-end: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    padding-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .calendarColumn {
+    position: relative;
+    min-width: 0;
+    border-inline-end: 1px solid var(--edge);
+  }
+  .calendarColumn.calendarSelected {
+    background-color: color-mix(in srgb, var(--soft) 40%, transparent);
+  }
+  .calendarHour {
+    position: absolute;
+    inset-inline: 0;
     border-top: 1px solid var(--edge);
-    padding: 5px;
+  }
+  .calendarEmpty {
+    margin: 18px 8px;
+    font-size: 12px;
   }
   .lesson {
-    text-align: start;
-    width: 100%;
-    height: auto;
-    min-height: 95px;
-    background: color-mix(in srgb, var(--aqi, var(--blue)) 5%, white);
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    min-width: 0;
+    background: color-mix(in srgb, var(--aqi, var(--blue)) 12%, white);
     border-inline-start: 3px solid var(--aqi, var(--blue));
-    padding: 10px 8px;
-    border-radius: var(--control-radius);
-    font-size: 14px;
-    overflow-wrap: anywhere;
+    padding: 2px 5px;
+    border-radius: 6px;
+    text-align: start;
+    line-height: 1.1;
+    overflow: hidden;
   }
-  .lesson:hover,
-  .day:hover {
-    box-shadow: inset 0 0 0 1px var(--blue);
+  .lesson:hover {
+    box-shadow: inset 0 0 0 1px var(--aqi, var(--blue));
+    filter: saturate(1.13);
   }
-  .lesson .tag,
-  .lesson .muted {
+  .lesson :is(strong, span) {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .calendarLessonName {
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 14px;
+    color: var(--ink);
+  }
+  .calendarLessonDetail,
+  .calendarLessonStatus {
     font-size: 11px;
-    padding: 2px;
-    margin-top: 6px;
+    line-height: 12px;
+    color: var(--body);
+    font-variant-numeric: tabular-nums;
+  }
+  .calendarLessonStatus {
+    font-weight: 620;
   }
   .comparison {
     @apply bg-background-secondary-default gap-6 rounded-2xl;

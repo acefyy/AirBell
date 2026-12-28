@@ -24,7 +24,7 @@ Teachers can edit schedules and review changes. Administrators also manage schoo
 
 The **Daily brief** includes approved changes and pending reviews. Print it or download a calendar snapshot. Calendar times are converted to UTC and pending activities are marked tentative. The exports omit assigned staff and private notes. Review names and locations before sharing, and export again after changes.
 
-**Notices** drafts a message from the selected day's approved changes. Check the text for private information. Publishing makes it readable by anyone with the link. If an approval changes, AirBell warns the administrator. The public link stays active until the administrator chooses **Unpublish**.
+**Notices** drafts a message from the selected day's approved changes. Check the text for private information. Publishing makes it readable by anyone with the link. If an approval changes, AirBell warns the administrator. The public link stays active with an outdated notice warning until the administrator chooses **Unpublish**. New approvals for a notice’s day also trigger the warning.
 
 ## Configuration
 
@@ -54,7 +54,7 @@ npm run build
 npm start
 ```
 
-For Vercel, use the Next.js preset and run migrations against the target database before deployment. Serve over HTTPS. The demo cookie lasts 24 hours, but demo records persist. Configure backups, data retention and access controls before using school data. Keep student records out of the planner.
+For Vercel, use the Next.js preset and run migrations against the target database before deployment. Serve over HTTPS. On supported browsers, choose Install AirBell in the planner sidebar or use the browser’s installation menu. When disconnected, the app displays a reconnect screen. School pages and records are fetched from the server. The demo cookie lasts 24 hours, but demo records persist. Configure backups, data retention and access controls before using school data. Keep student records out of the planner.
 
 ## Testing
 

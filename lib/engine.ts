@@ -5,6 +5,7 @@ import {
   clock,
   on,
   type Activity,
+  type Decision,
   type Notice,
   type Forecast,
   type School,
@@ -33,6 +34,14 @@ export const summary = (a: Activity) =>
   " · " +
   (a.outdoor ? "Outside · " + a.intensity : "Inside") +
   (a.room ? " · " + a.room : "");
+function localTime(date: string, time: string, zone: string) {
+  const value = DateTime.fromISO(date + "T" + time, { zone });
+  return value.isValid &&
+    value.toFormat("HH:mm") === time &&
+    value.getPossibleOffsets().length === 1
+    ? value.toMillis()
+    : null;
+}
 function calendarIssue(a: Pick<Activity, "date" | "start" | "end">, s: School) {
   if (
     !s.days.includes(day(a.date).weekday) ||
@@ -40,15 +49,8 @@ function calendarIssue(a: Pick<Activity, "date" | "start" | "end">, s: School) {
     a.end > s.close
   )
     return "Outside teaching days or hours";
-  for (const t of [a.start, a.end]) {
-    const d = DateTime.fromISO(a.date + "T" + t, { zone: s.zone });
-    if (
-      !d.isValid ||
-      d.toFormat("HH:mm") !== t ||
-      d.getPossibleOffsets().length > 1
-    )
-      return "Invalid or ambiguous local time";
-  }
+  if ([a.start, a.end].some((t) => localTime(a.date, t, s.zone) === null))
+    return "Invalid or ambiguous local time";
   return "";
 }
 export function conflict(a: Activity, items: Activity[], s: School) {
@@ -84,10 +86,14 @@ export function measure(
   s: School,
   f: Forecast,
 ) {
-  const stamp = (time: string) =>
-    DateTime.fromISO(a.date + "T" + time, { zone: s.zone }).toMillis();
-  const start = stamp(a.start),
-    end = stamp(a.end);
+  const start = localTime(a.date, a.start, s.zone);
+  const end = localTime(a.date, a.end, s.zone);
+  if (start === null || end === null || end <= start)
+    return {
+      risk: 0,
+      peak: null,
+      missing: a.outdoor ? Math.max(0, minutes(a.end) - minutes(a.start)) : 0,
+    };
   let missing = (end - start) / 60000,
     risk = 0,
     max = 0;
@@ -219,42 +225,69 @@ export function needsReview(a: Activity, w: Workspace, f: Forecast) {
   return !w.history.some((h) => {
     if (h.status === "Undone" || h.before.date !== a.date) return false;
     const baseline = h.after || h.before;
+    if (!sameActivity(baseline, a, true)) return false;
     if (
-      baseline.id !== a.id ||
-      baseline.start !== a.start ||
-      baseline.end !== a.end ||
-      baseline.intensity !== a.intensity ||
-      baseline.name !== a.name
+      !h.policy ||
+      Object.keys(w.school).some((key) => {
+        const k = key as keyof School;
+        return JSON.stringify(w.school[k]) !== JSON.stringify(h.policy[k]);
+      })
     )
       return false;
     if (
-      h.policy?.restriction !== w.school.restriction ||
-      h.policy?.limit !== w.school.limit ||
-      h.policy?.zone !== w.school.zone
+      h.status === "Rejected" &&
+      h.proposal &&
+      h.proposal !== signature(plan(a, w, f))
     )
       return false;
     return f.at === h.snapshot.at && f.hours.length === h.snapshot.hours.length;
   });
 }
-export function applied(w: Workspace) {
-  return w.history.filter(
-    (h) =>
-      h.status === "Approved" &&
-      h.after &&
-      w.items.some(
-        (a) =>
-          a.id === h.after!.id &&
-          Object.entries(a).every(
-            ([k, v]) => String(v) === String(h.after![k as keyof Activity]),
-          ),
-      ),
+function sameActivity(a: Activity, b: Activity, ignoreSkippedDates = false) {
+  return (
+    (Object.keys(a) as (keyof Activity)[]).every(
+      (key) =>
+        (ignoreSkippedDates && key === "skip") ||
+        JSON.stringify(a[key]) === JSON.stringify(b[key]),
+    ) && Object.keys(a).length === Object.keys(b).length
   );
 }
-export function outdatedNotice(n: Notice, current: ReturnType<typeof applied>) {
-  return (
-    !n.decisions?.length ||
-    n.decisions.some((id) => !current.some((h) => h.id === id))
+export function applied(w: Workspace): Decision[] {
+  const active = w.history.filter((h) => h.status === "Approved" && h.after);
+  const byResult = new Map(active.map((h) => [h.after!.id, h]));
+  const current = active.filter((h) =>
+    w.items.some((a) => sameActivity(a, h.after!)),
   );
+  return current.map((h) => {
+    // Follow consecutive approvals back to the original occurrence. A manual
+    // edit breaks the chain and becomes the new comparison baseline.
+    let first = h;
+    const visited = new Set([h.id]);
+    while (true) {
+      const prev = byResult.get(first.before.id);
+      if (
+        !prev ||
+        visited.has(prev.id) ||
+        !sameActivity(prev.after!, first.before, true)
+      )
+        break;
+      first = prev;
+      visited.add(prev.id);
+    }
+    return first === h
+      ? h
+      : { ...h, before: first.before, original: first.original };
+  });
+}
+export function outdatedNotice(
+  n: Pick<Notice, "decisions">,
+  current: Decision[],
+) {
+  const ids = new Set(n.decisions || []);
+  const referenced = current.filter((h) => ids.has(h.id));
+  if (!ids.size || referenced.length !== ids.size) return true;
+  const dates = new Set(referenced.map((h) => h.before.date));
+  return current.some((h) => dates.has(h.before.date) && !ids.has(h.id));
 }
 export function impact(w: Workspace, f: Forecast, date: string) {
   const items = on(w.items, date);
@@ -313,6 +346,7 @@ export function decide(
     after,
     action: p.action,
     reason: p.reason,
+    proposal: preview,
     status: accept ? "Approved" : "Rejected",
     at: Date.now(),
     snapshot: f,
