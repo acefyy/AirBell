@@ -65,7 +65,10 @@ export function DayPlan({
           >
             <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="text-body-medium text-text-primary">
-                Outdoor minutes at or above {w.school.limit} US AQI
+                Outdoor minutes at or above{" "}
+                {w.school.earlyYearsLimit
+                  ? "each activity’s review threshold"
+                  : w.school.limit + " US AQI"}
               </span>
               {before > after && (
                 <Chip color="blue">{before - after} fewer min</Chip>

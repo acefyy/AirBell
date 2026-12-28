@@ -81,10 +81,16 @@ export function conflict(a: Activity, items: Activity[], s: School) {
   }
   return "";
 }
+export function reviewThreshold(a: Pick<Activity, "earlyYears">, s: School) {
+  return a.earlyYears
+    ? Math.min(s.earlyYearsLimit ?? s.limit, s.limit)
+    : s.limit;
+}
 export function measure(
-  a: Pick<Activity, "date" | "start" | "end" | "outdoor">,
+  a: Pick<Activity, "date" | "start" | "end" | "outdoor" | "earlyYears">,
   s: School,
   f: Forecast,
+  checkedAt = Date.now(),
 ) {
   const start = localTime(a.date, a.start, s.zone);
   const end = localTime(a.date, a.end, s.zone);
@@ -97,14 +103,14 @@ export function measure(
   let missing = (end - start) / 60000,
     risk = 0,
     max = 0;
-  if (f.demo || Date.now() - f.at < 3600000)
+  if (f.demo || checkedAt - f.at < 3600000)
     for (const h of f.hours) {
       const overlap =
         (Math.min(h.t + 3600000, end) - Math.max(start, h.t)) / 60000;
       if (overlap <= 0 || h.aqi === null) continue;
       missing -= overlap;
       max = Math.max(max, h.aqi);
-      if (a.outdoor && h.aqi >= s.limit) risk += overlap;
+      if (a.outdoor && h.aqi >= reviewThreshold(a, s)) risk += overlap;
     }
   return {
     risk,
@@ -149,7 +155,11 @@ export function* freeSlots(
       continue;
     const slot = { date, start, end, outdoor: true };
     const peak = measure(slot, s, f).peak;
-    if (peak !== null && peak < s.limit && !calendarIssue(slot, s))
+    if (
+      peak !== null &&
+      peak < reviewThreshold(moving ?? {}, s) &&
+      !calendarIssue(slot, s)
+    )
       yield { start, end, peak };
   }
 }
@@ -173,8 +183,14 @@ export function plan(a: Activity, w: Workspace, f: Forecast) {
       "Review",
       "Incomplete or stale forecast. Check local guidance before proceeding.",
     );
-  if (!risk) return result("Keep", "Below school review threshold");
-  const why = risk + " min at or above " + s.limit + " US AQI. ";
+  if (!risk) return result("Keep", "Below the activity’s review threshold");
+  const why =
+    risk +
+    " min at or above the " +
+    (a.earlyYears && s.earlyYearsLimit ? "early-years" : "school") +
+    " threshold of " +
+    reviewThreshold(a, s) +
+    " US AQI. ";
   const base = { ...a, weekly: false, skip: [] };
   if (
     a.alternative &&

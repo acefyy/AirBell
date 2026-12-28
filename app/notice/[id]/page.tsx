@@ -3,13 +3,16 @@ import { notFound } from "next/navigation";
 import { database } from "@/db";
 import { publications, schools } from "@/db/schema";
 import { applied, outdatedNotice } from "@/lib/engine";
-import { PublicNotice } from "@/components/Notices";
+import { PublicNotice } from "@/components/FamilyNotice";
+import "./notice.css";
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ lang?: string }>;
 }) {
   const [row] = await database()
     .select({ content: publications.content, workspace: schools.data })
@@ -22,6 +25,7 @@ export default async function Page({
   return (
     <PublicNotice
       n={row.content}
+      language={(await searchParams).lang === "ur" ? "ur" : "en"}
       outdated={outdatedNotice(stored, applied(row.workspace))}
     />
   );

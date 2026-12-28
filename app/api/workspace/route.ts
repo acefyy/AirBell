@@ -3,8 +3,16 @@ import { eq, and } from "drizzle-orm";
 import { database } from "@/db";
 import { schools, members, user, publications } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { activity, profile, seed, today, type Workspace } from "@/lib/model";
+import {
+  activity,
+  profile,
+  seed,
+  today,
+  demoScenario,
+  type Workspace,
+} from "@/lib/model";
 import { conflict, decide, undo, applied, outdatedNotice } from "@/lib/engine";
+import { noticeForecast } from "@/lib/family-notice";
 import { approveDay } from "@/lib/day-plan";
 import { forecast } from "@/lib/forecast";
 import { authorize } from "@/lib/access";
@@ -12,7 +20,8 @@ import { z } from "zod";
 const id = z.uuid();
 const command = z.discriminatedUnion("op", [
   z.object({ op: z.literal("read"), refresh: z.boolean().optional() }),
-  z.object({ op: z.enum(["demo", "exit"]) }),
+  z.object({ op: z.literal("demo"), scenario: demoScenario.optional() }),
+  z.object({ op: z.literal("exit") }),
   z.object({ op: z.literal("profile"), school: profile }),
   z.object({ op: z.literal("save"), items: z.array(activity).min(1).max(200) }),
   z.object({ op: z.enum(["remove", "undo", "publish", "withdraw"]), id }),
@@ -37,6 +46,12 @@ const command = z.discriminatedUnion("op", [
     decisions: z.array(id).min(1).max(500),
     title: z.string().trim().min(1).max(130),
     body: z.string().trim().min(1).max(5000),
+    urdu: z
+      .object({
+        title: z.string().trim().min(1).max(130),
+        body: z.string().trim().min(1).max(5000),
+      })
+      .optional(),
   }),
   z.object({
     op: z.enum(["invite", "revoke"]),
@@ -63,7 +78,7 @@ export async function POST(r: Request) {
     }
     if (c.op === "demo") {
       const key = crypto.randomUUID();
-      await db.insert(schools).values({ id: key, data: seed() });
+      await db.insert(schools).values({ id: key, data: seed(c.scenario) });
       jar.set("air-demo", key, {
         httpOnly: true,
         sameSite: "lax",
@@ -179,6 +194,8 @@ export async function POST(r: Request) {
           id: c.id,
           title: c.title,
           body: c.body,
+          urdu: c.urdu,
+          forecast: noticeForecast(selected),
           decisions: c.decisions,
           published: false,
           school: w.school.name,

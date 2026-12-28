@@ -18,6 +18,8 @@ Open **Preview day plan** and deselect PE. Recess moves to noon because the slot
 
 Approvals change only that day. Staff can undo a decision, print the **Daily brief** or download a calendar file. Administrators can edit and publish a separate notice for families.
 
+The landing page also opens two alternate demos. **No indoor rooms** leaves the assembly for staff review when there is nowhere to move it. **Early-years play** puts preschool and Grade 4 at the same forecast hour with different school review thresholds. Approve a change, then open the public family notice in English or Urdu.
+
 ## Run the demo
 
 The demo uses an embedded database and a fictional forecast. No account or API keys are needed. To run it with Node.js 26 and npm, use the following commands.

@@ -967,3 +967,28 @@ button.outcome.settled:hover svg {
     rotate: -1.6deg;
   }
 }
+
+.closingScenarios {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin-top: 12px;
+}
+.closingScenarios a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.closingScenarios a:hover {
+  color: var(--accent);
+}
+.closingScenarios svg {
+  width: 14px;
+}

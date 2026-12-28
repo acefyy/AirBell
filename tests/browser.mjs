@@ -162,7 +162,7 @@ try {
     .filter({ hasText: "Football practice" })
     .click();
   assert.equal(
-    await p.getByLabel("Activity name").inputValue(),
+    await p.getByLabel("Activity name", { exact: true }).inputValue(),
     "Football practice",
   );
   await p.keyboard.press("Escape");
@@ -187,11 +187,11 @@ try {
   await click("Demo day");
   await p.getByText("Week", { exact: true }).first().click();
   await click("Add activity");
-  await p.getByLabel("Activity name").fill("New event");
+  await p.getByLabel("Activity name", { exact: true }).fill("New event");
   await click("Save activity");
   await see("New event");
   await p.getByText("New event").first().click();
-  await p.getByLabel("Activity name").fill("Edited event");
+  await p.getByLabel("Activity name", { exact: true }).fill("Edited event");
   await click("Save activity");
   await p.getByText("Edited event").first().click();
   await click("Duplicate");
@@ -224,6 +224,7 @@ try {
   await snap("impact");
   await click("Notices");
   await click("Create notice");
+  await click("Remove Urdu version");
   await click("Save draft");
   await click("Publish");
   await click("Copy link");
@@ -233,6 +234,14 @@ try {
   assert.ok(
     (await pub.locator("body").innerText()).includes("Morning assembly"),
   );
+  assert.equal(
+    await pub.getByRole("radiogroup", { name: "Notice language" }).count(),
+    0,
+  );
+  await pub.goto(url + "?lang=ur");
+  await pub
+    .getByRole("heading", { name: "Why did the plan change?" })
+    .waitFor();
   await click("Unpublish");
   await see("Draft");
   assert.equal((await pub.reload()).status(), 404);
@@ -346,10 +355,87 @@ try {
     await p.getByLabel("Ends", { exact: true }).inputValue(),
     "14:45",
   );
-  await p.getByLabel("Activity name").fill("Garden science");
+  await p.getByLabel("Activity name", { exact: true }).fill("Garden science");
   await click("Save activity");
   await see("Dec 29, 2026");
   await see("Garden science");
+  await p.goto(base);
+  await p.getByRole("link", { name: "No indoor rooms" }).click();
+  await p
+    .getByRole("heading", { name: "No indoor rooms", exact: true })
+    .waitFor();
+  await click("Preview day plan");
+  await dialog.getByText("65 fewer min", { exact: true }).waitFor();
+  await dialog.getByText("30 min", { exact: true }).waitFor();
+
+  await p.goto(base);
+  await p.getByRole("link", { name: "Early-years play" }).click();
+  await p
+    .getByRole("heading", { name: "Early-years play", exact: true })
+    .waitFor();
+  await click("Preview day plan");
+  await dialog.getByText("115 fewer min", { exact: true }).waitFor();
+  await dialog
+    .getByRole("checkbox", { name: "Preschool outdoor play" })
+    .waitFor();
+  assert.equal(
+    await dialog
+      .getByRole("checkbox", { name: "Grade 4 outdoor play" })
+      .count(),
+    0,
+  );
+  await click("Approve 4 changes");
+  await see("4 changes approved for this day");
+  await click("Parent notices");
+  await click("Create notice");
+  const urdu = dialog.getByRole("textbox", {
+    name: "Urdu message and parent instructions",
+  });
+  const added = "براہ کرم اسکول کی ہدایات دیکھیں۔";
+  await urdu.fill((await urdu.inputValue()) + "\n\n" + added);
+  await click("Save draft");
+  await click("Publish");
+  const bilingualUrl = await p
+    .getByRole("link", { name: "View notice" })
+    .getAttribute("href");
+  const urduUrl = await p
+    .getByRole("link", { name: "View in Urdu" })
+    .getAttribute("href");
+  await pub.setViewportSize({ width: 390, height: 844 });
+  assert.equal((await pub.goto(bilingualUrl)).status(), 200);
+  await pub
+    .getByRole("heading", { name: "Why did the plan change?" })
+    .waitFor();
+  await pub.getByRole("radio", { name: "اردو" }).click();
+  await pub.waitForURL(urduUrl);
+  await pub.getByRole("heading", { name: "شیڈول کیوں بدلا؟" }).waitFor();
+  assert.equal(
+    await pub.locator(".familyNoticeContent").getAttribute("dir"),
+    "rtl",
+  );
+  assert.match(await pub.locator("main").innerText(), /75 US AQI/);
+  assert.match(await pub.locator("main").innerText(), /88 US AQI/);
+  await pub.getByText(added, { exact: false }).waitFor();
+  await pub.reload();
+  await pub.getByRole("heading", { name: "شیڈول کیوں بدلا؟" }).waitFor();
+  assert.equal(
+    await pub.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    true,
+  );
+  await pub.screenshot({
+    path: "screens/early-years-family-urdu.png",
+    fullPage: true,
+  });
+  await pub.getByRole("radio", { name: "English" }).click();
+  await pub
+    .getByRole("heading", { name: "Why did the plan change?" })
+    .waitFor();
+  await pub.screenshot({
+    path: "screens/early-years-family-english.png",
+    fullPage: true,
+  });
   console.log("Browser workflow and coordinated day plan passed");
 } catch (e) {
   console.log((await p.locator("body").innerText()).slice(-600));

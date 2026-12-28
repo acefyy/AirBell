@@ -16,10 +16,18 @@ export const profile = z
     open: time,
     close: time,
     limit: z.number().int().min(51).max(101),
+    earlyYearsLimit: z.number().int().min(51).max(101).optional(),
     rooms: z.string().max(300),
     restriction: z.string().max(300),
   })
-  .refine((s) => s.close > s.open, "Check school hours");
+  .refine((s) => s.close > s.open, "Check school hours")
+  .refine(
+    (s) => s.earlyYearsLimit === undefined || s.earlyYearsLimit < s.limit,
+    {
+      path: ["earlyYearsLimit"],
+      message: "The early-years threshold must be below the school threshold",
+    },
+  );
 export const types = [
   "Assembly",
   "Recess",
@@ -33,6 +41,8 @@ export const activity = z
   .object({
     id: z.uuid(),
     name: word,
+    nameUrdu: word.optional(),
+    earlyYears: z.boolean().optional(),
     type: z.enum(types),
     date: z.iso.date(),
     start: time,
@@ -58,6 +68,14 @@ export type Hour = {
   dust: number | null;
 };
 export type Forecast = { hours: Hour[]; at: number; demo: boolean };
+export type NoticeTranslation = { title: string; body: string };
+export type NoticeForecast = {
+  name: string;
+  nameUrdu?: string;
+  peak: number | null;
+  threshold: number;
+  checked: string;
+};
 export type Notice = {
   id: string;
   title: string;
@@ -67,6 +85,8 @@ export type Notice = {
   published: boolean;
   demo: boolean;
   decisions?: string[];
+  urdu?: NoticeTranslation;
+  forecast?: NoticeForecast[];
 };
 export type Decision = {
   id: string;
@@ -82,12 +102,15 @@ export type Decision = {
   policy: School;
   original: Activity;
 };
+export const demoScenario = z.enum(["standard", "no-indoor", "early-years"]);
+export type DemoScenario = z.infer<typeof demoScenario>;
 export type Workspace = {
   school: School;
   items: Activity[];
   history: Decision[];
   notices: Notice[];
   demo: boolean;
+  scenario?: DemoScenario;
 };
 export const day = (d: string) => DateTime.fromISO(d, { zone: "utc" });
 export const shift = (d: string, n: number) =>
@@ -144,33 +167,83 @@ export const school: School = {
   limit: 101,
   restriction: "",
 };
-export function seed(): Workspace {
+export function seed(scenario: DemoScenario = "standard"): Workspace {
   const date = "2026-12-28";
   return {
-    school: { ...school, name: "Willow Grove School", rooms: "Main hall, Gym" },
+    school: {
+      ...school,
+      name: "Willow Grove School",
+      rooms:
+        scenario === "no-indoor"
+          ? ""
+          : scenario === "early-years"
+            ? "Main hall, Gym, Early years room"
+            : "Main hall, Gym",
+      ...(scenario === "early-years" ? { earlyYearsLimit: 75 } : {}),
+    },
+    scenario,
     demo: true,
     history: [],
     notices: [],
     items: [
-      ["Morning assembly", "Assembly", "07:30", "08:00", "Main hall"],
-      ["Grade 6 PE", "Physical education", "08:15", "09:00", ""],
-      ["Science lab", "Classroom", "09:00", "10:00", ""],
-      ["Morning recess", "Recess", "10:15", "10:35", ""],
-      ["Art workshop", "Classroom", "11:00", "11:40", ""],
-      ["Football practice", "Sports", "13:00", "14:00", "Gym"],
-    ].flatMap(([name, type, start, end, alternative]) =>
+      [
+        "Morning assembly",
+        "صبح کی اسمبلی",
+        "Assembly",
+        "07:30",
+        "08:00",
+        "Main hall",
+      ],
+      [
+        "Grade 6 PE",
+        "چھٹی جماعت کی جسمانی تعلیم",
+        "Physical education",
+        "08:15",
+        "09:00",
+        "",
+      ],
+      ["Science lab", "سائنس لیب", "Classroom", "09:00", "10:00", ""],
+      ["Morning recess", "صبح کا وقفہ", "Recess", "10:15", "10:35", ""],
+      ["Art workshop", "فن کی سرگرمی", "Classroom", "11:00", "11:40", ""],
+      ["Football practice", "فٹ بال کی مشق", "Sports", "13:00", "14:00", "Gym"],
+      ...(scenario === "early-years"
+        ? [
+            [
+              "Preschool outdoor play",
+              "پری اسکول کے بچوں کا باہر کھیلنا",
+              "Recess",
+              "12:00",
+              "12:20",
+              "Early years room",
+            ],
+            [
+              "Grade 4 outdoor play",
+              "چوتھی جماعت کے بچوں کا باہر کھیلنا",
+              "Recess",
+              "12:00",
+              "12:20",
+              "",
+            ],
+          ]
+        : []),
+    ].flatMap(([name, nameUrdu, type, start, end, alternative]) =>
       [0, 1, 2, 3, 4].map((n) => ({
         ...empty(shift(date, n)),
         name,
+        nameUrdu,
+        ...(name === "Preschool outdoor play" ? { earlyYears: true } : {}),
         type: type as Activity["type"],
         start,
         end,
-        alternative,
+        alternative: scenario === "no-indoor" ? "" : alternative,
         weekly: true,
         outdoor: type !== "Classroom",
         flexible: type !== "Assembly",
         room: type === "Classroom" ? "Room 2" : "",
-        staff: "School team",
+        staff:
+          name === "Preschool outdoor play"
+            ? "Early years team"
+            : "School team",
       })),
     ),
   };

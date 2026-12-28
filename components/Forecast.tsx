@@ -133,6 +133,13 @@ export function ForecastChart({
                     ifOverflow="extendDomain"
                   />
                 )}
+                {metric === "aqi" && s.earlyYearsLimit && (
+                  <ReferenceLine
+                    y={s.earlyYearsLimit}
+                    stroke="var(--color-text-tertiary)"
+                    strokeDasharray="2 4"
+                  />
+                )}
                 <Area
                   type="monotone"
                   dataKey={metric}
@@ -157,7 +164,12 @@ export function ForecastChart({
           <p className="text-caption-1-regular text-text-secondary">
             {s.open}–{s.close} ·{" "}
             {metric === "aqi"
-              ? "Dashed line at the review threshold of " + s.limit + " US AQI"
+              ? "School review threshold " +
+                s.limit +
+                " US AQI" +
+                (s.earlyYearsLimit
+                  ? " · Early years " + s.earlyYearsLimit + " US AQI (dotted)"
+                  : "")
               : "Hourly concentration in µg/m³"}
           </p>
         </>

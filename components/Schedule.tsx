@@ -37,6 +37,7 @@ import {
   summary,
   source,
   needsReview,
+  reviewThreshold,
   impact,
   signature,
 } from "@/lib/engine";
@@ -148,6 +149,7 @@ export function Agenda({
             <b>{a.name}</b>
             <small>
               {a.start}–{a.end} · {a.type}
+              {a.earlyYears ? " · Early years" : ""}
             </small>
           </div>
           <Tag {...{ a, w, f }} />
@@ -337,6 +339,7 @@ export function Week({
                         : peak + " AQI"
                       : "Inside";
                     const top = (eventStart - start) * pixelsPerMinute;
+                    const group = a.earlyYears ? " · Early years" : "";
                     return (
                       <button
                         className={cx("lesson", a.outdoor && tone(peak))}
@@ -347,7 +350,8 @@ export function Week({
                           summary(a) +
                           " · " +
                           status +
-                          (check ? " · Review needed" : "")
+                          (check ? " · Review needed" : "") +
+                          group
                         }
                         aria-label={
                           a.name +
@@ -357,7 +361,8 @@ export function Week({
                           a.end +
                           ", " +
                           status +
-                          (check ? ", review needed" : "")
+                          (check ? ", review needed" : "") +
+                          group
                         }
                         style={{
                           top: top + 1,
@@ -375,6 +380,7 @@ export function Week({
                         <span className="calendarLessonStatus">
                           {status}
                           {check ? " · Review" : ""}
+                          {group}
                         </span>
                       </button>
                     );
@@ -453,6 +459,10 @@ export function Review({
                 ? "Incomplete coverage"
                 : "Full interval modeled"}{" "}
               · {a.flexible ? "Flexible" : "Fixed time"} · {a.priority} priority
+              {a.earlyYears &&
+                " · Early years · " +
+                  reviewThreshold(a, w.school) +
+                  " US AQI threshold"}
               · {a.alternative || "No indoor alternative"} ·{" "}
               {a.staff || "No staff assigned"}
             </small>
@@ -569,7 +579,7 @@ export function Impact({ w, f, date }: ScheduleProps) {
       />
       <section className="panel">
         <h2>Modeled schedule impact</h2>
-        <p>Outdoor minutes at or above the review threshold</p>
+        <p>Outdoor minutes at or above each activity’s review threshold</p>
         {totals.map((n, i) => (
           <div key={i}>
             <div className="row spread">

@@ -31,6 +31,8 @@ import {
   empty,
   minutes,
   clock,
+  demoScenario,
+  type DemoScenario,
   type Activity,
   type Workspace,
   type Forecast,
@@ -67,7 +69,16 @@ export default function PlannerPage() {
     : query.has("signin") || query.has("updated") || query.has("verified")
       ? "signin"
       : "planner";
-  return <Planner key={entry} entry={entry} demo={query.has("demo")} />;
+  const scenario = query.has("demo")
+    ? demoScenario.safeParse(query.get("demo") || "standard")
+    : null;
+  return (
+    <Planner
+      key={entry}
+      entry={entry}
+      demo={scenario?.success ? scenario.data : undefined}
+    />
+  );
 }
 
 function Planner({
@@ -75,7 +86,7 @@ function Planner({
   demo,
 }: {
   entry: "signin" | "signup" | "planner";
-  demo: boolean;
+  demo?: DemoScenario;
 }) {
   const router = useRouter();
   const depart = useDeparture();
@@ -99,7 +110,10 @@ function Planner({
     const open = async () => {
       const signal = AbortSignal.timeout(20000);
       if (entry !== "planner") await request({ op: "exit" }, signal);
-      return request({ op: demo ? "demo" : "read" }, signal);
+      return request(
+        demo ? { op: "demo", scenario: demo } : { op: "read" },
+        signal,
+      );
     };
     open()
       .then((d) => {
@@ -359,6 +373,22 @@ function Planner({
                   </Button>
                 )}
               </div>
+            </div>
+          )}
+        {visiblePage === "Overview" &&
+          w.scenario &&
+          w.scenario !== "standard" && (
+            <div className="panel">
+              <h2>
+                {w.scenario === "early-years"
+                  ? "Early-years play"
+                  : "No indoor rooms"}
+              </h2>
+              <p>
+                {w.scenario === "early-years"
+                  ? "In the starting timetable, preschool and Grade 4 share an 88 US AQI forecast at noon. The preschool group starts with a 75 US AQI review threshold, while Grade 4 follows the school’s 101 US AQI threshold."
+                  : "This school has no approved indoor alternatives. See which outdoor activities can be moved to a different time and which still need staff review."}
+              </p>
             </div>
           )}
         {visiblePage === "Overview" && (

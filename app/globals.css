@@ -536,3 +536,9 @@
     margin-block: 1rem;
   }
 }
+
+.noticeUrduEditor textarea {
+  direction: rtl;
+  text-align: start;
+  line-height: 1.7;
+}

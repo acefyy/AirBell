@@ -8,38 +8,11 @@ import {
 } from "@remixicon/react";
 import { Textarea } from "@/components/base/textarea/textarea";
 import { useState } from "react";
-import { source, applied, outdatedNotice } from "@/lib/engine";
+import { applied, outdatedNotice } from "@/lib/engine";
+import { familyDraft } from "@/lib/family-notice";
 import { day, today, type Notice, type Workspace } from "@/lib/model";
-import { Brand, Button, Field, Modal } from "./ui";
+import { Button, Field, Modal } from "./ui";
 import type { Run } from "./Forms";
-export function PublicNotice({
-  n,
-  outdated = false,
-}: {
-  n: Notice;
-  outdated?: boolean;
-}) {
-  return (
-    <div className="paper">
-      <Brand />
-      <small>
-        {n.demo ? "Fictional school demo · " : ""}
-        {n.school} · {n.date}
-      </small>
-      {outdated && (
-        <p role="alert" className="error">
-          This notice may be outdated. Contact your school for the current
-          timetable.
-        </p>
-      )}
-      <h1>{n.title}</h1>
-      <p className="whitespace-pre-wrap">{n.body}</p>
-      <Button className="print:hidden" onClick={() => window.print()}>
-        Print or save PDF
-      </Button>
-    </div>
-  );
-}
 export function Notices({
   w,
   run,
@@ -55,35 +28,20 @@ export function Notices({
   const changes = current
     .filter((h) => h.before.date === date)
     .sort((a, b) => a.before.start.localeCompare(b.before.start));
+  function addUrdu(draft: Notice) {
+    const linked = current
+      .filter((h) => draft.decisions?.includes(h.id))
+      .sort((a, b) => a.before.start.localeCompare(b.before.start));
+    return {
+      ...draft,
+      urdu: familyDraft(linked, linked[0]?.before.date ?? date, w.demo).urdu,
+    };
+  }
+
   function create() {
     set({
       decisions: changes.map((h) => h.id),
-      title: "Outdoor activity update for " + day(date).toFormat("d LLL yyyy"),
-      body:
-        "We adjusted these activities because of the air quality forecast (" +
-        source(w.demo) +
-        ", US AQI).\n\n" +
-        changes
-          .map(
-            ({ before: b, after: a }) =>
-              b.date +
-              " · " +
-              b.name +
-              " (" +
-              b.start +
-              "–" +
-              b.end +
-              ") → " +
-              (a!.outdoor
-                ? a!.intensity + " activity outdoors"
-                : "Indoors" + (a!.room ? " in " + a!.room : "")) +
-              " at " +
-              a!.start +
-              "–" +
-              a!.end,
-          )
-          .join("\n") +
-        "\n\nPlease follow the revised timetable.",
+      ...familyDraft(changes, date, w.demo),
       date: today(w.school, w.demo),
       school: w.school.name,
       demo: w.demo,
@@ -129,6 +87,7 @@ export function Notices({
                 {v.published ? "Published" : "Draft"}
               </Chip>
               <small>{v.date}</small>
+              {v.urdu && <Chip color="blue">English + Urdu</Chip>}
             </div>
             <h2>{v.title}</h2>
             {outdated && (
@@ -151,6 +110,16 @@ export function Notices({
                   >
                     View notice
                   </a>
+                  {v.urdu && (
+                    <a
+                      className="link"
+                      target="_blank"
+                      rel="noopener"
+                      href={link + "?lang=ur"}
+                    >
+                      View in Urdu
+                    </a>
+                  )}
                   {!outdated && (
                     <>
                       <Button
@@ -210,20 +179,56 @@ export function Notices({
         <Modal close={() => set(undefined)} title="Parent notice">
           <Field
             label="Title"
+            maxLength={130}
             value={n.title}
             onChange={(e) => set({ ...n, title: e.target.value })}
           />
           <Textarea
             label="Public message and parent instructions"
-            rows={10}
+            rows={7}
+            maxLength={5000}
             value={n.body}
             onChange={(body) => set({ ...n, body })}
           />
+          {n.urdu ? (
+            <>
+              <Field
+                label="Urdu title"
+                dir="rtl"
+                lang="ur"
+                maxLength={130}
+                value={n.urdu.title}
+                onChange={(e) =>
+                  set({ ...n, urdu: { ...n.urdu!, title: e.target.value } })
+                }
+              />
+              <div className="noticeUrduEditor">
+                <Textarea
+                  label="Urdu message and parent instructions"
+                  rows={7}
+                  maxLength={5000}
+                  value={n.urdu.body}
+                  onChange={(body) => set({ ...n, urdu: { ...n.urdu!, body } })}
+                />
+              </div>
+              <Button onClick={() => set({ ...n, urdu: undefined })}>
+                Remove Urdu version
+              </Button>
+            </>
+          ) : (
+            <Button onClick={() => set(addUrdu(n))}>Add Urdu version</Button>
+          )}
           <p>
-            Remove private information and verify all changes before publishing.
+            Review any names or room labels kept in English. Remove private
+            information and verify all changes before publishing.
           </p>
           <Button
             variant="primary"
+            disabled={
+              !n.title.trim() ||
+              !n.body.trim() ||
+              !!(n.urdu && (!n.urdu.title.trim() || !n.urdu.body.trim()))
+            }
             onClick={async () => {
               if (await run({ op: "draft", ...n })) set(undefined);
             }}

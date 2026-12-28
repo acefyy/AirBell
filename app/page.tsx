@@ -142,6 +142,14 @@ export default function Home() {
             <FlightLink className="pill dark" href="/planner?demo">
               Open the demo <ArrowRight />
             </FlightLink>
+            <nav className="closingScenarios" aria-label="Demo scenarios">
+              <FlightLink href="/planner?demo=no-indoor">
+                No indoor rooms <ArrowRight aria-hidden />
+              </FlightLink>
+              <FlightLink href="/planner?demo=early-years">
+                Early-years play <ArrowRight aria-hidden />
+              </FlightLink>
+            </nav>
           </div>
         </section>
       </main>

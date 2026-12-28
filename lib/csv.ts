@@ -23,6 +23,8 @@ export function preview(text: string, w: Workspace) {
       outdoor: bool(r.outdoor),
       flexible: bool(r.flexible),
       weekly: bool(r.weekly),
+      earlyYears: bool(r.earlyYears || "no") || undefined,
+      nameUrdu: r.nameUrdu || undefined,
     });
     const issue = result.success
       ? conflict(result.data, [...w.items, ...items], w.school)
@@ -42,6 +44,8 @@ export const template = (date: string) =>
       type: types[5],
       outdoor: "yes",
       weekly: "no",
+      earlyYears: "no",
+      nameUrdu: "",
       flexible: "yes",
       intensity: "Light",
       priority: "Normal",

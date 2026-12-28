@@ -57,10 +57,29 @@ export function Editor({ run, close, w, item }: { item: Activity } & Props) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void run({ op: "save", items: [a] });
+          void run({
+            op: "save",
+            items: [{ ...a, nameUrdu: a.nameUrdu?.trim() || undefined }],
+          });
         }}
       >
         {field("name", "Activity name", "text", true)}
+        <Field
+          label="Activity name in Urdu (optional)"
+          value={a.nameUrdu ?? ""}
+          dir="rtl"
+          lang="ur"
+          maxLength={100}
+          onChange={(e) => set({ ...a, nameUrdu: e.target.value || undefined })}
+        />
+        <Checkbox
+          isSelected={!!a.earlyYears}
+          onChange={(checked) =>
+            set({ ...a, earlyYears: checked || undefined })
+          }
+        >
+          Early years (ages 3–4)
+        </Checkbox>
         <div className="pair">
           {select("type", "Type", types)}
           {field("date", "First date", "date", true)}
@@ -130,7 +149,7 @@ export function Editor({ run, close, w, item }: { item: Activity } & Props) {
                     ...a,
                     id: empty(a.date).id,
                     skip: [],
-                    name: a.name + " copy",
+                    name: a.name.slice(0, 95) + " copy",
                   })
                 }
               >
@@ -151,8 +170,8 @@ export function Importer({ w, close, run, date }: Props & { date: string }) {
   return (
     <Modal close={close} title="Import timetable">
       <p>
-        Use yes or no for outdoor, flexible and weekly. Times use the school
-        timezone.
+        Use yes or no for outdoor, flexible and weekly. Optional columns include
+        earlyYears and nameUrdu. Times use the school timezone.
       </p>
       <a
         className="link"
@@ -352,6 +371,27 @@ export function Settings({
           "Review outdoor activities from US AQI (51–101)",
           "number",
         )}
+        <Field
+          label="Early-years review threshold (optional)"
+          type="number"
+          min={51}
+          max={s.limit - 1}
+          step={1}
+          value={s.earlyYearsLimit ?? ""}
+          onChange={(e) =>
+            set({
+              ...s,
+              earlyYearsLimit: e.target.value
+                ? e.target.valueAsNumber
+                : undefined,
+            })
+          }
+        />
+        <small>
+          Applies to activities marked Early years (ages 3–4). Enter a US AQI
+          threshold below the school threshold, or leave blank to use the school
+          threshold.
+        </small>
         {field(
           "restriction",
           "Active local restriction (pauses outdoor suggestions)",
