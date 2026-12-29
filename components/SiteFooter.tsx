@@ -52,6 +52,7 @@ export function SiteFooter() {
             <h2>Explore</h2>
             <a href="#preview">Timetable preview</a>
             <a href="#how">How it works</a>
+            <a href="#scenarios">Demo scenarios</a>
             <a href="#faq">FAQ</a>
           </nav>
           <nav aria-label="For schools">

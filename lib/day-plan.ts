@@ -1,5 +1,6 @@
 import { day, on, type Workspace, type Forecast } from "./model";
 import {
+  retainedMinutes,
   freeSlots,
   decide,
   measure,
@@ -47,7 +48,16 @@ export function previewDay(
     (n, a) => n + (a.outdoor ? measure(a, w.school, f).risk : 0),
     0,
   );
+  const preserved = rows.reduce(
+    (sum, { a, p, included }) =>
+      included && p.after && p.action !== "Reduce intensity"
+        ? sum + retainedMinutes(a, p.after)
+        : sum,
+    0,
+  );
   return {
+    preserved,
+    missingMinutes: original.reduce((sum, m) => sum + m.missing, 0),
     rows,
     choices,
     before,

@@ -525,7 +525,8 @@
   }
 }
 
-.noticeUrduEditor textarea {
+.noticeMessageEditor[dir="rtl"] textarea,
+input[dir="rtl"] {
   direction: rtl;
   text-align: start;
   line-height: 1.7;

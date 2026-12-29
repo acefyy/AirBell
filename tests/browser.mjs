@@ -156,7 +156,7 @@ try {
   await settingsSection("Schedule");
   await settings.getByRole("group", { name: "Teaching days" }).waitFor();
   await settingsSection("Air quality");
-  await settings.getByLabel("Early-years review threshold (optional)").waitFor();
+  await settings.getByLabel("Precaution review threshold (optional)").waitFor();
   await settingsSection("School profile");
   assert.equal(await schoolName.inputValue(), initialSchoolName + " Test");
   await settingsSection("Save settings");
@@ -347,7 +347,13 @@ try {
   await snap("impact");
   await click("Notices");
   await click("Create notice");
-  await click("Remove Urdu version");
+  assert.equal(
+    await p
+      .getByRole("dialog")
+      .getByLabel("Translated message", { exact: true })
+      .count(),
+    0,
+  );
   await click("Save draft");
   await click("Publish");
   await click("Copy link");
@@ -413,6 +419,9 @@ try {
   await see("50 activity minutes preserved");
   await p.setViewportSize({ width: 1440, height: 900 });
   await click("Daily brief");
+  await click("Preview email");
+  await p.getByRole("dialog", {name:"Morning email preview"}).getByText("Fictional demo. No email is sent.").waitFor();
+  await click("Done");
   await see("Previously 07:30");
   const download = p.waitForEvent("download");
   await click("Download calendar");
@@ -492,38 +501,72 @@ try {
   await dialog.getByText("30 min", { exact: true }).waitFor();
 
   await p.goto(base);
-  await p.getByRole("link", { name: "Early-years play" }).click();
+  await p.getByRole("link", { name: "Respiratory prevention" }).click();
   await p
-    .getByRole("heading", { name: "Early-years play", exact: true })
+    .getByRole("heading", { name: "Respiratory prevention", exact: true })
     .waitFor();
   await click("Preview day plan");
   await dialog.getByText("115 fewer min", { exact: true }).waitFor();
+  await dialog.getByText(/115 activity minutes preserved/).waitFor();
+  await dialog.getByText(/20 min retained · Activity room/).waitFor();
   await dialog
-    .getByRole("checkbox", { name: "Preschool outdoor play" })
+    .getByRole("checkbox", { name: "Outdoor skills club" })
     .waitFor();
   assert.equal(
     await dialog
-      .getByRole("checkbox", { name: "Grade 4 outdoor play" })
+      .getByRole("checkbox", { name: "Outdoor games club" })
       .count(),
     0,
   );
   await click("Approve 4 changes");
   await see("4 changes approved for this day");
+  await click("Open prevention workflow");
+  await p.getByText("Checked forecast and applicable local guidance").click();
+  await p.getByRole("button",{name:"Staff observation"}).click();
+  await p.getByRole("option",{name:"Breathing symptoms reported"}).click();
+  await click("Save prevention check");
+  await see("Saved for this day");
+  await see("Follow-up needed");
+  await p.getByText("School health lead notified or school response followed").click();
+  await click("Save prevention check");
+  await see("Follow-up recorded");
+  await click("Next");
+  await p.getByText("Changes require saving").waitFor();
+  await click("Previous");
+  await see("Saved for this day");
+  await see("Follow-up recorded");
+  await click("Overview");
+  await click("View impact");
+  await see("20 of 20 min retained");
+  await click("Timetable");
+  await filter("Extra precautions");
+  await month("December 2026").getByRole("button", { name: /Outdoor skills club.*Indoor/ }).first().waitFor();
+  assert.equal(await month("December 2026").getByRole("button",{name:/Outdoor games club/}).count(),0);
+  await click("Impact");
   await click("Parent notices");
   await click("Create notice");
+  const addLanguage = async (name) => {
+    await dialog.getByRole("button", { name: "Add translation" }).click();
+    await p.getByRole("option", { name, exact: true }).click();
+    await dialog
+      .getByRole("textbox", { name: "Translated message", exact: true })
+      .waitFor();
+  };
+  await addLanguage("Urdu");
   const urdu = dialog.getByRole("textbox", {
-    name: "Urdu message and parent instructions",
+    name: "Translated message",
+    exact: true,
   });
   const added = "براہ کرم اسکول کی ہدایات دیکھیں۔";
   await urdu.fill((await urdu.inputValue()) + "\n\n" + added);
+  await addLanguage("Spanish");
+  assert.match(await urdu.inputValue(), /pronóstico de calidad del aire/);
   await click("Save draft");
   await click("Publish");
   const bilingualUrl = await p
     .getByRole("link", { name: "View notice" })
     .getAttribute("href");
-  const urduUrl = await p
-    .getByRole("link", { name: "View in Urdu" })
-    .getAttribute("href");
+  const urduUrl = bilingualUrl + "?lang=ur";
   await pub.setViewportSize({ width: 390, height: 844 });
   assert.equal((await pub.goto(bilingualUrl)).status(), 200);
   await pub
@@ -548,15 +591,27 @@ try {
     true,
   );
   await pub.screenshot({
-    path: "screens/early-years-family-urdu.png",
+    path: "screens/respiratory-family-urdu.png",
     fullPage: true,
   });
+  await pub.getByRole("radio", { name: "Español" }).click();
+  await pub
+    .getByRole("heading", { name: "¿Por qué cambió el horario?" })
+    .waitFor();
+  assert.equal(
+    await pub.locator(".familyNoticeContent").getAttribute("dir"),
+    "ltr",
+  );
+  await pub.reload();
+  await pub
+    .getByRole("heading", { name: "¿Por qué cambió el horario?" })
+    .waitFor();
   await pub.getByRole("radio", { name: "English" }).click();
   await pub
     .getByRole("heading", { name: "Why did the plan change?" })
     .waitFor();
   await pub.screenshot({
-    path: "screens/early-years-family-english.png",
+    path: "screens/respiratory-family-english.png",
     fullPage: true,
   });
   console.log("Browser workflow and coordinated day plan passed");

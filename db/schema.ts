@@ -65,6 +65,8 @@ export const members = pgTable("members", {
     .notNull()
     .references(() => schools.id),
   role: text().notNull(),
+  morningDigest: boolean().default(false).notNull(),
+  lastDigest: text(),
 });
 export const publications = pgTable("publications", {
   id: id(),

@@ -38,6 +38,7 @@ import {
   source,
   needsReview,
   reviewThreshold,
+  retainedMinutes,
   impact,
   signature,
 } from "@/lib/engine";
@@ -71,12 +72,14 @@ function Tag({ a, w, f }: { a: Activity; w: Workspace; f: Forecast }) {
     </span>
   );
 }
-export type ScheduleFilter = "all" | "outdoor" | "indoor" | "review";
+export type ScheduleFilter =
+  "all" | "outdoor" | "indoor" | "review" | "precautions";
 const filters: Record<ScheduleFilter, string> = {
   all: "All",
   outdoor: "Outdoor",
   indoor: "Indoor",
   review: "Needs review",
+  precautions: "Extra precautions",
 };
 export function ScheduleFilterControl({
   filter,
@@ -88,7 +91,7 @@ export function ScheduleFilterControl({
   return (
     <SegmentedControl
       aria-label="Show activities"
-      className="self-start max-w-full"
+      className="self-start max-w-full flex-wrap"
       selectedKeys={[filter]}
       onSelectionChange={(keys) => {
         const key = [...keys][0];
@@ -118,6 +121,7 @@ export function filterActivities(
       filter === "all" ||
       (filter === "outdoor" && a.outdoor) ||
       (filter === "indoor" && !a.outdoor) ||
+      (filter === "precautions" && a.extraPrecautions) ||
       (filter === "review" && needsReview(a, w, f)),
   );
 }
@@ -154,7 +158,7 @@ export function Agenda({
             <b>{a.name}</b>
             <small>
               {a.start}–{a.end} · {a.type}
-              {a.earlyYears ? " · Early years" : ""}
+              {a.extraPrecautions ? " · Extra precautions" : ""}
             </small>
           </div>
           <Tag {...{ a, w, f }} />
@@ -344,7 +348,9 @@ export function Week({
                         : peak + " AQI"
                       : "Inside";
                     const top = (eventStart - start) * pixelsPerMinute;
-                    const group = a.earlyYears ? " · Early years" : "";
+                    const group = a.extraPrecautions
+                      ? " · Extra precautions"
+                      : "";
                     return (
                       <button
                         className={cx("lesson", a.outdoor && tone(peak))}
@@ -464,8 +470,8 @@ export function Review({
                 ? "Incomplete coverage"
                 : "Full interval modeled"}{" "}
               · {a.flexible ? "Flexible" : "Fixed time"} · {a.priority} priority
-              {a.earlyYears &&
-                " · Early years · " +
+              {a.extraPrecautions &&
+                " · Extra precautions · " +
                   reviewThreshold(a, w.school) +
                   " US AQI threshold"}
               · {a.alternative || "No indoor alternative"} ·{" "}
@@ -541,9 +547,12 @@ export function Impact({ w, f, date }: ScheduleProps) {
     (h) => h.before.date === date && h.status !== "Undone",
   );
   const { approved, totals, missing, originalMissing } = impact(w, f, date);
+  const precautionChanges = approved.filter(
+    (h) => h.before.extraPrecautions && h.after,
+  );
   const preserved = approved
     .filter((h) => h.action !== "Reduce intensity")
-    .reduce((n, h) => n + minutes(h.before.end) - minutes(h.before.start), 0);
+    .reduce((n, h) => n + retainedMinutes(h.before, h.after!), 0);
   return (
     <>
       <StatCards
@@ -606,6 +615,24 @@ export function Impact({ w, f, date }: ScheduleProps) {
           {preserved} activity minutes preserved through a move indoors or a
           change of time.
         </p>
+        {precautionChanges.length > 0 && (
+          <div className="flex flex-col gap-3 rounded-2xl bg-accent-50 p-4">
+            <h3>Extra respiratory precautions</h3>
+            {precautionChanges.map(({ id, before, after, policy }) => (
+              <div key={id}>
+                <strong>{before.name}</strong>
+                <p>
+                  {summary(after!)} · {retainedMinutes(before, after!)} of{" "}
+                  {minutes(before.end) - minutes(before.start)} min retained
+                </p>
+                <small>
+                  {w.demo ? "Example school policy" : "School policy"} · Review
+                  from {reviewThreshold(before, policy)} US AQI at approval
+                </small>
+              </div>
+            ))}
+          </div>
+        )}
         {Object.entries({
           "Missing data before": originalMissing,
           "Missing data after": missing,

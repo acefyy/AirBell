@@ -365,7 +365,7 @@ export function Month({
                     <dt>Setting</dt>
                     <dd>
                       {event.environment}
-                      {event.a.earlyYears && " · Early years"}
+                      {event.a.extraPrecautions && " · Extra precautions"}
                     </dd>
                   </div>
                   <div>

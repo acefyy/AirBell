@@ -61,6 +61,13 @@ try {
   await fill("Password", original);
   await submit("Sign in");
   await see("Set up your school");
+  for (const label of [
+    "Town or city",
+    "Latitude",
+    "Longitude",
+    "Timezone (IANA)",
+  ])
+    assert.equal(await p.getByLabel(label, { exact: true }).inputValue(), "");
   await click("Sign out");
   await see("Try demo");
   await p.locator("header").getByRole("link", { name: "Sign in" }).click();

@@ -4,87 +4,165 @@ import {
   day,
   type Activity,
   type Decision,
-  type NoticeTranslation,
   type NoticeForecast,
 } from "./model";
+import {
+  noticeLanguages,
+  type NoticeLanguage,
+  type NoticeTranslation,
+} from "./notice-language";
 
 const demoRoomsUrdu: Record<string, string> = {
   "Main hall": "مرکزی ہال",
   Gym: "اندرونی کھیل گاہ",
-  "Early years room": "ابتدائی جماعت کا کمرہ",
+  "Activity room": "سرگرمی کا کمرہ",
 };
-const intensityUrdu: Record<Activity["intensity"], string> = {
-  Light: "ہلکی سرگرمی",
-  Moderate: "درمیانی شدت کی سرگرمی",
-  Vigorous: "زیادہ شدت کی سرگرمی",
+
+const headings = {
+  en: ["What changed?", "What should families do?"],
+  es: ["¿Qué cambió?", "¿Qué deben hacer las familias?"],
+  fr: ["Quels changements ?", "Que doivent faire les familles ?"],
+  ar: ["ما الذي تغير؟", "ما المطلوب من الأسر؟"],
+  ur: ["کیا تبدیلی ہوئی؟", "گھر والوں کو کیا کرنا چاہیے؟"],
+} satisfies Record<NoticeLanguage, [string, string]>;
+
+const templates = {
+  en: {
+    title: (date: string) => "Outdoor activity update for " + date,
+    intro:
+      "The school approved these changes after reviewing the air quality forecast.",
+    instructions: "Please follow the revised timetable.",
+    inside: "Indoors",
+    outside: [
+      "Light activity outdoors",
+      "Moderate activity outdoors",
+      "Vigorous activity outdoors",
+    ],
+  },
+  es: {
+    title: (date: string) => "Cambios en las actividades del " + date,
+    intro:
+      "La escuela aprobó estos cambios tras revisar el pronóstico de calidad del aire.",
+    instructions: "Por favor, sigan el horario actualizado.",
+    inside: "En un espacio interior",
+    outside: [
+      "Actividad ligera al aire libre",
+      "Actividad moderada al aire libre",
+      "Actividad intensa al aire libre",
+    ],
+  },
+  fr: {
+    title: (date: string) => "Activités scolaires du " + date,
+    intro:
+      "L’école a approuvé ces modifications après avoir consulté les prévisions de qualité de l’air.",
+    instructions: "Merci de suivre le nouvel emploi du temps.",
+    inside: "À l’intérieur",
+    outside: [
+      "Activité légère en plein air",
+      "Activité modérée en plein air",
+      "Activité intense en plein air",
+    ],
+  },
+  ar: {
+    title: (date: string) => "تحديث الأنشطة المدرسية ليوم " + date,
+    intro: "وافقت المدرسة على هذه التغييرات بعد مراجعة توقعات جودة الهواء.",
+    instructions: "يرجى اتباع الجدول المحدّث.",
+    inside: "في مكان مغلق",
+    outside: [
+      "نشاط خفيف في الهواء الطلق",
+      "نشاط متوسط في الهواء الطلق",
+      "نشاط مكثف في الهواء الطلق",
+    ],
+  },
+  ur: {
+    title: (date: string) => date + " کے لیے اسکول کی سرگرمیوں میں تبدیلی",
+    intro:
+      "ہوا کے معیار کی پیش گوئی کے مطابق اسکول نے یہ تبدیلیاں منظور کی ہیں۔",
+    instructions: "براہ کرم نئے شیڈول پر عمل کریں۔",
+    inside: "اندر",
+    outside: [
+      "باہر ہلکی سرگرمی",
+      "باہر درمیانی شدت کی سرگرمی",
+      "باہر زیادہ شدت کی سرگرمی",
+    ],
+  },
+} satisfies Record<
+  NoticeLanguage,
+  {
+    title: (date: string) => string;
+    intro: string;
+    instructions: string;
+    inside: string;
+    outside: [string, string, string];
+  }
+>;
+
+const intensityIndex: Record<Activity["intensity"], 0 | 1 | 2> = {
+  Light: 0,
+  Moderate: 1,
+  Vigorous: 2,
 };
 const timeRange = (a: Activity) => a.start + "–" + a.end;
 const isolated = (text: string) => "\u2066" + text + "\u2069";
 
-export function familyDraft(changes: Decision[], date: string, demo: boolean) {
-  const when = day(date);
-  const english: string[] = [];
-  const urdu: string[] = [];
-  for (const { before, after } of changes) {
-    if (!after) continue;
+export function familyDraft(
+  changes: Decision[],
+  date: string,
+  demo: boolean,
+  lang: NoticeLanguage = "en",
+): NoticeTranslation {
+  const settings = noticeLanguages[lang];
+  const when = day(date).setLocale(settings.locale).toFormat("d LLL yyyy");
+  const t = templates[lang];
+  const lines = changes.flatMap(({ before, after }) => {
+    if (!after) return [];
+    const name =
+      lang === "ur" && before.nameUrdu ? before.nameUrdu : before.name;
+    const room =
+      demo && lang === "ur"
+        ? demoRoomsUrdu[after.room] || after.room
+        : after.room;
     const venue = after.outdoor
-      ? after.intensity + " activity outdoors"
-      : "Indoors" + (after.room ? " in " + after.room : "");
-    const room = demo ? demoRoomsUrdu[after.room] || after.room : after.room;
-    const urduVenue = after.outdoor
-      ? "باہر " + intensityUrdu[after.intensity]
-      : "اندر" + (room ? "، " + room : "");
-    english.push(
-      before.name +
+      ? t.outside[intensityIndex[after.intensity]]
+      : t.inside;
+    const direction = settings.dir === "rtl";
+    const times = timeRange(before) + " → " + timeRange(after);
+    return [
+      name +
         " · " +
-        timeRange(before) +
-        " → " +
-        timeRange(after) +
+        (direction ? isolated(times) : times) +
         " · " +
-        venue,
-    );
-    urdu.push(
-      (before.nameUrdu || isolated(before.name)) +
-        "\nپرانا وقت " +
-        isolated(timeRange(before)) +
-        "، نیا وقت " +
-        isolated(timeRange(after)) +
-        "، " +
-        urduVenue,
-    );
-  }
-  const translation: NoticeTranslation = {
-    title:
-      when.setLocale("ur-PK").toFormat("d LLLL yyyy") +
-      " کے لیے اسکول کی سرگرمیوں میں تبدیلی",
-    body:
-      "ہوا کے معیار کی پیش گوئی کے مطابق اسکول نے یہ تبدیلیاں منظور کی ہیں۔\n\n" +
-      urdu.join("\n\n") +
-      "\n\nبراہ کرم نئے شیڈول پر عمل کریں۔",
-  };
+        venue +
+        (room && !after.outdoor ? " · " + room : ""),
+    ];
+  });
+  const intro =
+    lang === "en" && !demo
+      ? t.intro.slice(0, -1) + " (" + source(false) + ", US AQI)."
+      : t.intro;
   return {
-    title: "Outdoor activity update for " + when.toFormat("d LLL yyyy"),
-    body:
-      "The school approved these changes after reviewing the air quality forecast (" +
-      source(demo) +
-      ", US AQI).\n\n" +
-      english.join("\n") +
-      "\n\nPlease follow the revised timetable.",
-    urdu: translation,
+    title: t.title(when),
+    body: [
+      intro,
+      headings[lang][0] + "\n" + lines.join("\n"),
+      headings[lang][1] + "\n" + t.instructions,
+    ].join("\n\n"),
   };
 }
 
 export function noticeForecast(changes: Decision[]): NoticeForecast[] {
-  return changes.map(({ before, snapshot, policy, at }) => ({
-    name: before.name,
-    ...(before.nameUrdu ? { nameUrdu: before.nameUrdu } : {}),
-    peak: measure(before, policy, snapshot, at).peak,
-    threshold: reviewThreshold(before, policy),
-    checked:
-      DateTime.fromMillis(snapshot.demo ? at : snapshot.at, {
-        zone: policy.zone,
-      }).toFormat("dd LLL yyyy, HH:mm") +
-      " · " +
-      policy.zone,
-  }));
+  return [...changes]
+    .sort((a, b) => a.before.start.localeCompare(b.before.start))
+    .map(({ before, snapshot, policy, at }) => ({
+      name: before.name,
+      ...(before.nameUrdu ? { nameUrdu: before.nameUrdu } : {}),
+      peak: measure(before, policy, snapshot, at).peak,
+      threshold: reviewThreshold(before, policy),
+      checked:
+        DateTime.fromMillis(snapshot.demo ? at : snapshot.at, {
+          zone: policy.zone,
+        }).toFormat("dd LLL yyyy, HH:mm") +
+        " · " +
+        policy.zone,
+    }));
 }

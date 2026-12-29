@@ -30,7 +30,9 @@ import { summary } from "@/lib/engine";
 export type Run = (data: Record<string, unknown>) => Promise<boolean>;
 type Props = { run: Run; close: () => void; w: Workspace };
 export function Editor({ run, close, w, item }: { item: Activity } & Props) {
-  const [a, set] = useState(item);
+  const original = w.items.find((b) => b.id === item.id);
+  const [a, set] = useState(original ?? item);
+  const [single, setSingle] = useState(false);
   const existing = w.items.some((b) => b.id === a.id);
   const field = (
     k: keyof Activity,
@@ -72,30 +74,38 @@ export function Editor({ run, close, w, item }: { item: Activity } & Props) {
           e.preventDefault();
           void run({
             op: "save",
-            items: [{ ...a, nameUrdu: a.nameUrdu?.trim() || undefined }],
+            items: [a],
+            occurrence: single ? item.date : undefined,
           });
         }}
       >
+        {existing && original?.weekly && (
+          <Checkbox
+            isSelected={single}
+            onChange={(checked) => {
+              setSingle(checked);
+              set({
+                ...a,
+                date: checked ? item.date : original.date,
+                weekly: !checked,
+              });
+            }}
+          >
+            Only {day(item.date).toFormat("cccc, d LLL yyyy")}
+          </Checkbox>
+        )}
         {field("name", "Activity name", "text", true)}
-        <Field
-          label="Activity name in Urdu (optional)"
-          value={a.nameUrdu ?? ""}
-          dir="rtl"
-          lang="ur"
-          maxLength={100}
-          onChange={(e) => set({ ...a, nameUrdu: e.target.value || undefined })}
-        />
         <Checkbox
-          isSelected={!!a.earlyYears}
+          isSelected={!!a.extraPrecautions}
           onChange={(checked) =>
-            set({ ...a, earlyYears: checked || undefined })
+            set({ ...a, extraPrecautions: checked || undefined })
           }
         >
-          Early years (ages 3–4)
+          Extra respiratory precautions
         </Checkbox>
         <div className="pair">
           {select("type", "Type", types)}
-          {field("date", "First date", "date", true)}
+          {!single && field("date", "First date", "date", true)}
           {field("start", "Starts", "time", true)}
           {field("end", "Ends", "time", true)}
           {select("intensity", "Intensity", ["Light", "Moderate", "Vigorous"])}
@@ -104,15 +114,17 @@ export function Editor({ run, close, w, item }: { item: Activity } & Props) {
           {field("staff", "Staff member")}
         </div>
         <div className="row wrap">
-          {(["outdoor", "flexible", "weekly"] as const).map((k) => (
-            <Checkbox
-              key={k}
-              isSelected={a[k]}
-              onChange={(v) => set({ ...a, [k]: v })}
-            >
-              {k[0].toUpperCase() + k.slice(1)}
-            </Checkbox>
-          ))}
+          {(["outdoor", "flexible", "weekly"] as const)
+            .filter((k) => !single || k !== "weekly")
+            .map((k) => (
+              <Checkbox
+                key={k}
+                isSelected={a[k]}
+                onChange={(v) => set({ ...a, [k]: v })}
+              >
+                {k[0].toUpperCase() + k.slice(1)}
+              </Checkbox>
+            ))}
         </div>
         {a.outdoor && (
           <Select
@@ -137,8 +149,22 @@ export function Editor({ run, close, w, item }: { item: Activity } & Props) {
             ))}
           </Select>
         )}
+        <Field
+          label="Group size including staff (optional)"
+          type="number"
+          min={1}
+          max={100000}
+          step={1}
+          value={a.groupSize ?? ""}
+          onChange={(e) =>
+            set({
+              ...a,
+              groupSize: e.target.value ? e.target.valueAsNumber : undefined,
+            })
+          }
+        />
         {field("notes", "Private notes")}
-        {existing && item.weekly && (
+        {existing && item.weekly && !single && (
           <small>
             Edits and deletion apply to the whole weekly series. Approved
             exceptions stay separate.
@@ -150,21 +176,37 @@ export function Editor({ run, close, w, item }: { item: Activity } & Props) {
               <Button
                 variant="danger"
                 onClick={() => {
-                  if (confirm("Delete " + a.name + "?"))
-                    void run({ op: "remove", id: a.id });
+                  if (
+                    confirm(
+                      "Delete " +
+                        a.name +
+                        (single
+                          ? " on " + item.date
+                          : item.weekly
+                            ? " for the whole series"
+                            : "") +
+                        "?",
+                    )
+                  )
+                    void run({
+                      op: "remove",
+                      id: a.id,
+                      occurrence: single ? item.date : undefined,
+                    });
                 }}
               >
                 Delete
               </Button>
               <Button
-                onClick={() =>
+                onClick={() => {
+                  setSingle(false);
                   set({
                     ...a,
                     id: empty(a.date).id,
                     skip: [],
                     name: a.name.slice(0, 95) + " copy",
-                  })
-                }
+                  });
+                }}
               >
                 Duplicate
               </Button>
@@ -183,8 +225,8 @@ export function Importer({ w, close, run, date }: Props & { date: string }) {
   return (
     <Modal close={close} title="Import timetable">
       <p>
-        Use yes or no for outdoor, flexible and weekly. Optional columns include
-        earlyYears and nameUrdu. Times use the school timezone.
+        Use yes or no for outdoor, flexible and weekly. Use extraPrecautions to
+        flag activities for extra precautions. Times use the school timezone.
       </p>
       <a
         className="link"
@@ -254,8 +296,9 @@ const fieldSection = {
   open: "schedule",
   close: "schedule",
   rooms: "schedule",
+  roomLimits: "schedule",
   limit: "air-quality",
-  earlyYearsLimit: "air-quality",
+  precautionLimit: "air-quality",
   restriction: "air-quality",
 } satisfies Record<keyof School, SchoolSection>;
 
@@ -292,8 +335,29 @@ export function Settings({
     setSaved("");
     if (await run(args)) setSaved(message);
   };
+  const roomNames = [
+    ...new Set(
+      s.rooms
+        .split(",")
+        .map((room) => room.trim())
+        .filter(Boolean),
+    ),
+  ];
+  function updateRoom(
+    room: string,
+    update: Partial<NonNullable<School["roomLimits"]>[number]>,
+  ) {
+    const rules = s.roomLimits ?? [];
+    const rule = { room, ...rules.find((r) => r.room === room), ...update };
+    set({
+      ...s,
+      roomLimits: [...rules.filter((r) => r.room !== room), rule].filter(
+        (r) => r.capacity || r.unavailable,
+      ),
+    });
+  }
   const field = (
-    k: Exclude<keyof typeof s, "days">,
+    k: Exclude<keyof typeof s, "days" | "roomLimits">,
     label: string,
     type = "text",
     required = true,
@@ -346,7 +410,12 @@ export function Settings({
               void run({ op: "profile", school: s });
               return;
             }
-            const checked = profile.safeParse(s);
+            const checked = profile.safeParse({
+              ...s,
+              roomLimits: s.roomLimits?.filter((rule) =>
+                roomNames.includes(rule.room),
+              ),
+            });
             if (!checked.success) {
               const issue = checked.error.issues[0];
               const key = issue.path[0];
@@ -475,6 +544,55 @@ export function Settings({
               )}
             </>
           )}
+          {dialog && show("schedule") && roomNames.length > 0 && (
+            <fieldset>
+              <legend>Indoor alternatives</legend>
+              <p className="text-body-2-regular mb-3">
+                For suggested moves, a room with a capacity requires a group
+                size. Mark a date when staff cannot use the room.
+              </p>
+              {roomNames.map((room) => {
+                const rule = s.roomLimits?.find((r) => r.room === room);
+                return (
+                  <div
+                    className="flex flex-col gap-2 border-t border-separator-border py-3"
+                    key={room}
+                  >
+                    <strong className="wrap-anywhere">{room}</strong>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field
+                        label="Capacity"
+                        aria-label={room + " capacity"}
+                        type="number"
+                        min={1}
+                        max={100000}
+                        step={1}
+                        value={rule?.capacity ?? ""}
+                        onChange={(e) =>
+                          updateRoom(room, {
+                            capacity: e.target.value
+                              ? e.target.valueAsNumber
+                              : undefined,
+                          })
+                        }
+                      />
+                      <Field
+                        label="Unavailable on"
+                        aria-label={room + " unavailable on"}
+                        type="date"
+                        value={rule?.unavailable ?? ""}
+                        onChange={(e) =>
+                          updateRoom(room, {
+                            unavailable: e.target.value || undefined,
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </fieldset>
+          )}
           {show("air-quality") && (
             <>
               {field(
@@ -483,25 +601,25 @@ export function Settings({
                 "number",
               )}
               <Field
-                label="Early-years review threshold (optional)"
+                label="Precaution review threshold (optional)"
                 type="number"
                 min={51}
                 max={s.limit - 1}
                 step={1}
-                value={s.earlyYearsLimit ?? ""}
+                value={s.precautionLimit ?? ""}
                 onChange={(e) =>
                   set({
                     ...s,
-                    earlyYearsLimit: e.target.value
+                    precautionLimit: e.target.value
                       ? e.target.valueAsNumber
                       : undefined,
                   })
                 }
               />
               <small>
-                Applies to activities marked Early years (ages 3–4). Enter a US
-                AQI threshold below the school threshold, or leave blank to use
-                the school threshold.
+                For activities requiring a more conservative respiratory review
+                policy. Enter a US AQI threshold below the school threshold, or
+                leave blank to use the school threshold.
               </small>
               {field(
                 "restriction",

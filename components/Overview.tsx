@@ -27,7 +27,7 @@ import { day, on, shift, minutes } from "@/lib/model";
 import { DayPlanButton } from "./DayPlan";
 import { WindowFinder } from "./WindowFinder";
 import { previewDay } from "@/lib/day-plan";
-import { measure } from "@/lib/engine";
+import { measure, needsReview, reviewThreshold } from "@/lib/engine";
 import { tone } from "@/lib/aqi-tone";
 import { cx } from "@/utils/cx";
 import { ForecastChart } from "./Forecast";
@@ -65,6 +65,7 @@ export function Overview({
   );
   const measurements = outside.map((a) => measure(a, w.school, f));
   const risk = before;
+  const precautionActivities = events.filter((a) => a.extraPrecautions);
   return (
     <>
       <StatCards
@@ -99,6 +100,58 @@ export function Overview({
           },
         ]}
       />
+      {precautionActivities.length > 0 && (
+        <section className="panel">
+          <div className="row spread wrap">
+            <div>
+              <h2>Activities with extra precautions</h2>
+              <small>
+                {w.demo ? "Example school policy" : "School policy"}
+              </small>
+            </div>
+            <Chip color="blue">{precautionActivities.length} scheduled</Chip>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {precautionActivities.map((a) => {
+              const peak = measure(a, w.school, f).peak;
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => edit(a)}
+                  className="flex flex-col gap-2 rounded-xl border border-separator-border p-3 text-start hover:bg-background-secondary-default"
+                >
+                  <strong className="text-body-medium wrap-anywhere">
+                    {a.name}
+                  </strong>
+                  <small>
+                    {a.start} to {a.end} · {minutes(a.end) - minutes(a.start)}{" "}
+                    min
+                  </small>
+                  <div className="row wrap">
+                    <Chip color={needsReview(a, w, f) ? "orange" : "neutral"}>
+                      {needsReview(a, w, f)
+                        ? "Needs review"
+                        : a.outdoor
+                          ? "No pending review"
+                          : "Indoor"}
+                    </Chip>
+                    {a.outdoor && (
+                      <span className={cx("tag", tone(peak))}>
+                        {peak === null ? "Unknown AQI" : peak + " AQI"}
+                      </span>
+                    )}
+                  </div>
+                  <small>
+                    Review from {reviewThreshold(a, w.school)} US AQI for
+                    outdoor activities
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <div className="grid gap-4 xl:gap-5 md:grid-cols-[minmax(0,1.8fr)_minmax(18rem,1fr)]">
         <ForecastChart f={f} date={date} s={w.school} />
         <section className="panel">

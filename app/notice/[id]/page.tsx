@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { database } from "@/db";
 import { publications, schools } from "@/db/schema";
 import { applied, outdatedNotice } from "@/lib/engine";
+import { noticeLanguage } from "@/lib/notice-language";
 import { PublicNotice } from "@/components/FamilyNotice";
 import "./notice.css";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export default async function Page({
   return (
     <PublicNotice
       n={row.content}
-      language={(await searchParams).lang === "ur" ? "ur" : "en"}
+      language={noticeLanguage((await searchParams).lang)}
       outdated={outdatedNotice(stored, applied(row.workspace))}
     />
   );

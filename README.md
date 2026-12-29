@@ -18,7 +18,7 @@ Open **Preview day plan** and deselect PE. Recess moves to noon because the slot
 
 Approvals change only that day. Staff can undo a decision, print the **Daily brief** or download a calendar file. Administrators can edit and publish a separate notice for families.
 
-The landing page also opens two alternate demos. **No indoor rooms** leaves the assembly for staff review when there is nowhere to move it. **Early-years play** puts preschool and Grade 4 at the same forecast hour with different school review thresholds. Approve a change, then open the public family notice in English or Urdu.
+The landing page compares three scenarios using the same planning engine, with a preview of flagged and retained activity minutes. **No indoor rooms** leaves the assembly for staff review when there is nowhere to move it. **Respiratory prevention** compares two outdoor clubs at the same forecast hour with different school review thresholds. Open **Prevention** to check staff readiness, record a school-wide observation and track follow-up. Then approve a change and publish a family notice. Staff can add Spanish, French, Arabic or Urdu versions to the same link.
 
 ## Run the demo
 

@@ -1,7 +1,9 @@
+import type { NoticeTranslation, NoticeTranslations } from "./notice-language";
 import { z } from "zod";
 import { DateTime, IANAZone } from "luxon";
 const word = z.string().trim().min(1).max(100);
 const time = z.iso.time({ precision: -1 });
+const headcount = z.number().int().positive().max(100000);
 export const profile = z
   .object({
     name: word,
@@ -16,16 +18,26 @@ export const profile = z
     open: time,
     close: time,
     limit: z.number().int().min(51).max(101),
-    earlyYearsLimit: z.number().int().min(51).max(101).optional(),
+    precautionLimit: z.number().int().min(51).max(101).optional(),
     rooms: z.string().max(300),
+    roomLimits: z
+      .array(
+        z.object({
+          room: z.string().trim().min(1).max(80),
+          capacity: headcount.optional(),
+          unavailable: z.iso.date().optional(),
+        }),
+      )
+      .max(150)
+      .optional(),
     restriction: z.string().max(300),
   })
   .refine((s) => s.close > s.open, "Check school hours")
   .refine(
-    (s) => s.earlyYearsLimit === undefined || s.earlyYearsLimit < s.limit,
+    (s) => s.precautionLimit === undefined || s.precautionLimit < s.limit,
     {
-      path: ["earlyYearsLimit"],
-      message: "The early-years threshold must be below the school threshold",
+      path: ["precautionLimit"],
+      message: "The respiratory threshold must be below the school threshold",
     },
   );
 export const types = [
@@ -42,7 +54,8 @@ export const activity = z
     id: z.uuid(),
     name: word,
     nameUrdu: word.optional(),
-    earlyYears: z.boolean().optional(),
+    extraPrecautions: z.boolean().optional(),
+    groupSize: headcount.optional(),
     type: z.enum(types),
     date: z.iso.date(),
     start: time,
@@ -68,7 +81,6 @@ export type Hour = {
   dust: number | null;
 };
 export type Forecast = { hours: Hour[]; at: number; demo: boolean };
-export type NoticeTranslation = { title: string; body: string };
 export type NoticeForecast = {
   name: string;
   nameUrdu?: string;
@@ -85,6 +97,7 @@ export type Notice = {
   published: boolean;
   demo: boolean;
   decisions?: string[];
+  translations?: NoticeTranslations;
   urdu?: NoticeTranslation;
   forecast?: NoticeForecast[];
 };
@@ -102,13 +115,28 @@ export type Decision = {
   policy: School;
   original: Activity;
 };
-export const demoScenario = z.enum(["standard", "no-indoor", "early-years"]);
+export const demoScenario = z.enum(["standard", "no-indoor", "respiratory"]);
 export type DemoScenario = z.infer<typeof demoScenario>;
+export const preventionRecord = z
+  .object({
+    date: z.iso.date(),
+    checkedGuidance: z.boolean(),
+    checkedReadiness: z.boolean(),
+    communicated: z.boolean(),
+    observation: z.enum(["unknown", "none", "reported"]),
+    referred: z.boolean(),
+  })
+  .refine(
+    (r) => !r.referred || r.observation === "reported",
+    "Record a report before marking follow-up",
+  );
+export type PreventionRecord = z.infer<typeof preventionRecord>;
 export type Workspace = {
   school: School;
   items: Activity[];
   history: Decision[];
   notices: Notice[];
+  prevention?: PreventionRecord[];
   demo: boolean;
   scenario?: DemoScenario;
 };
@@ -176,10 +204,10 @@ export function seed(scenario: DemoScenario = "standard"): Workspace {
       rooms:
         scenario === "no-indoor"
           ? ""
-          : scenario === "early-years"
-            ? "Main hall, Gym, Early years room"
+          : scenario === "respiratory"
+            ? "Main hall, Gym, Activity room"
             : "Main hall, Gym",
-      ...(scenario === "early-years" ? { earlyYearsLimit: 75 } : {}),
+      ...(scenario === "respiratory" ? { precautionLimit: 75 } : {}),
     },
     scenario,
     demo: true,
@@ -206,19 +234,19 @@ export function seed(scenario: DemoScenario = "standard"): Workspace {
       ["Morning recess", "صبح کا وقفہ", "Recess", "10:15", "10:35", ""],
       ["Art workshop", "فن کی سرگرمی", "Classroom", "11:00", "11:40", ""],
       ["Football practice", "فٹ بال کی مشق", "Sports", "13:00", "14:00", "Gym"],
-      ...(scenario === "early-years"
+      ...(scenario === "respiratory"
         ? [
             [
-              "Preschool outdoor play",
-              "پری اسکول کے بچوں کا باہر کھیلنا",
+              "Outdoor skills club",
+              "باہر کھیل کی مشق",
               "Recess",
               "12:00",
               "12:20",
-              "Early years room",
+              "Activity room",
             ],
             [
-              "Grade 4 outdoor play",
-              "چوتھی جماعت کے بچوں کا باہر کھیلنا",
+              "Outdoor games club",
+              "باہر کھیلوں کا کلب",
               "Recess",
               "12:00",
               "12:20",
@@ -231,7 +259,7 @@ export function seed(scenario: DemoScenario = "standard"): Workspace {
         ...empty(shift(date, n)),
         name,
         nameUrdu,
-        ...(name === "Preschool outdoor play" ? { earlyYears: true } : {}),
+        ...(name === "Outdoor skills club" ? { extraPrecautions: true } : {}),
         type: type as Activity["type"],
         start,
         end,
@@ -241,9 +269,7 @@ export function seed(scenario: DemoScenario = "standard"): Workspace {
         flexible: type !== "Assembly",
         room: type === "Classroom" ? "Room 2" : "",
         staff:
-          name === "Preschool outdoor play"
-            ? "Early years team"
-            : "School team",
+          name === "Outdoor skills club" ? "Skills club staff" : "School team",
       })),
     ),
   };

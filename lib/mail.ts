@@ -97,3 +97,37 @@ export async function sendAccountMail(
   });
   if (error) throw Error("Resend delivery failed: " + error.name);
 }
+
+export async function sendDigest(
+  to: string,
+  date: string,
+  body: string,
+  key: string,
+) {
+  const message = {
+    to,
+    subject: "AirBell morning brief · " + date,
+    text:
+      body +
+      "\n\n" +
+      appOrigin() +
+      "/planner\nManage these emails in Daily brief.",
+  };
+  const mode = mailMode();
+  const id = createHash("sha256").update(key).digest("hex");
+  if (mode === "preview") {
+    await mkdir(".local/mail", { recursive: true, mode: 0o700 });
+    await writeFile(
+      ".local/mail/digest-" + id + ".json",
+      JSON.stringify(message),
+      { mode: 0o600 },
+    );
+    return;
+  }
+  if (mode !== "resend") throw Error("Configure Resend for morning briefs");
+  const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send(
+    { from: process.env.RESEND_FROM!, ...message },
+    { idempotencyKey: id },
+  );
+  if (error) throw Error("Morning brief delivery failed");
+}

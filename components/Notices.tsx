@@ -9,8 +9,17 @@ import {
 import { Textarea } from "@/components/base/textarea/textarea";
 import { useState } from "react";
 import { applied, outdatedNotice } from "@/lib/engine";
+import { Select, SelectItem } from "@/components/base/select/select";
+import {
+  noticeLanguages,
+  noticeTranslations,
+  translationLanguage,
+  translationLanguages,
+  type NoticeLanguage,
+  type TranslationLanguage,
+} from "@/lib/notice-language";
 import { familyDraft } from "@/lib/family-notice";
-import { day, today, type Notice, type Workspace } from "@/lib/model";
+import { day, type Notice, type Workspace } from "@/lib/model";
 import { Button, Field, Modal } from "./ui";
 import type { Run } from "./Forms";
 export function Notices({
@@ -23,32 +32,54 @@ export function Notices({
   date: string;
 }) {
   const [n, set] = useState<Notice>(),
-    [copied, copy] = useState("");
+    [copied, copy] = useState(""),
+    [language, setLanguage] = useState<NoticeLanguage>("en");
   const current = applied(w);
   const changes = current
     .filter((h) => h.before.date === date)
     .sort((a, b) => a.before.start.localeCompare(b.before.start));
-  function addUrdu(draft: Notice) {
+  function addTranslation(draft: Notice, selected: TranslationLanguage) {
     const linked = current
       .filter((h) => draft.decisions?.includes(h.id))
       .sort((a, b) => a.before.start.localeCompare(b.before.start));
-    return {
+    set({
       ...draft,
-      urdu: familyDraft(linked, linked[0]?.before.date ?? date, w.demo).urdu,
-    };
+      translations: {
+        ...noticeTranslations(draft),
+        [selected]: familyDraft(
+          linked,
+          linked[0]?.before.date ?? date,
+          w.demo,
+          selected,
+        ),
+      },
+    });
+    setLanguage(selected);
+  }
+
+  function edit(draft: Notice) {
+    setLanguage("en");
+    set({ ...draft, urdu: undefined, translations: noticeTranslations(draft) });
   }
 
   function create() {
-    set({
+    edit({
       decisions: changes.map((h) => h.id),
       ...familyDraft(changes, date, w.demo),
-      date: today(w.school, w.demo),
+      date,
       school: w.school.name,
       demo: w.demo,
       id: crypto.randomUUID(),
       published: false,
     });
   }
+  const translations = n ? noticeTranslations(n) : {};
+  const translated = language === "en" ? undefined : translations[language];
+  const draftMessage = translated ?? n;
+  const availableLanguages = translationLanguages.filter(
+    (lang) => translations[lang],
+  );
+
   return (
     <>
       <div className="row spread wrap">
@@ -80,6 +111,9 @@ export function Notices({
       {w.notices.map((v) => {
         const outdated = outdatedNotice(v, current);
         const link = location.origin + "/notice/" + v.id;
+        const languages = translationLanguages.filter(
+          (lang) => noticeTranslations(v)[lang],
+        );
         return (
           <section className="panel" key={v.id}>
             <div className="row">
@@ -87,7 +121,9 @@ export function Notices({
                 {v.published ? "Published" : "Draft"}
               </Chip>
               <small>{v.date}</small>
-              {v.urdu && <Chip color="blue">English + Urdu</Chip>}
+              {languages.length > 0 && (
+                <Chip color="blue">{languages.length + 1} languages</Chip>
+              )}
             </div>
             <h2>{v.title}</h2>
             {outdated && (
@@ -110,16 +146,20 @@ export function Notices({
                   >
                     View notice
                   </a>
-                  {v.urdu && (
-                    <a
-                      className="link"
-                      target="_blank"
-                      rel="noopener"
-                      href={link + "?lang=ur"}
-                    >
-                      View in Urdu
-                    </a>
-                  )}
+                  {!outdated &&
+                    languages.map((lang) => (
+                      <a
+                        key={lang}
+                        className="link"
+                        target="_blank"
+                        rel="noopener"
+                        lang={lang}
+                        dir={noticeLanguages[lang].dir}
+                        href={link + "?lang=" + lang}
+                      >
+                        {noticeLanguages[lang].native}
+                      </a>
+                    ))}
                   {!outdated && (
                     <>
                       <Button
@@ -152,7 +192,7 @@ export function Notices({
               ) : (
                 !outdated && (
                   <>
-                    <Button leadingIcon={RiEditLine} onClick={() => set(v)}>
+                    <Button leadingIcon={RiEditLine} onClick={() => edit(v)}>
                       Edit draft
                     </Button>
                     <Button
@@ -175,59 +215,121 @@ export function Notices({
           </section>
         );
       })}
-      {n && (
+      {n && draftMessage && (
         <Modal close={() => set(undefined)} title="Parent notice">
-          <Field
-            label="Title"
-            maxLength={130}
-            value={n.title}
-            onChange={(e) => set({ ...n, title: e.target.value })}
-          />
-          <Textarea
-            label="Public message and parent instructions"
-            rows={7}
-            maxLength={5000}
-            value={n.body}
-            onChange={(body) => set({ ...n, body })}
-          />
-          {n.urdu ? (
-            <>
-              <Field
-                label="Urdu title"
-                dir="rtl"
-                lang="ur"
-                maxLength={130}
-                value={n.urdu.title}
-                onChange={(e) =>
-                  set({ ...n, urdu: { ...n.urdu!, title: e.target.value } })
+          <div className="row wrap bottom">
+            <Select
+              label="Editing language"
+              selectedKey={language}
+              onSelectionChange={(key) => {
+                if (key === "en") setLanguage("en");
+                else {
+                  const parsed = translationLanguage.safeParse(key);
+                  if (parsed.success) setLanguage(parsed.data);
                 }
-              />
-              <div className="noticeUrduEditor">
-                <Textarea
-                  label="Urdu message and parent instructions"
-                  rows={7}
-                  maxLength={5000}
-                  value={n.urdu.body}
-                  onChange={(body) => set({ ...n, urdu: { ...n.urdu!, body } })}
-                />
-              </div>
-              <Button onClick={() => set({ ...n, urdu: undefined })}>
-                Remove Urdu version
-              </Button>
-            </>
-          ) : (
-            <Button onClick={() => set(addUrdu(n))}>Add Urdu version</Button>
+              }}
+            >
+              <SelectItem id="en">English</SelectItem>
+              {availableLanguages.map((lang) => (
+                <SelectItem key={lang} id={lang}>
+                  {noticeLanguages[lang].name}
+                </SelectItem>
+              ))}
+            </Select>
+            {availableLanguages.length < translationLanguages.length && (
+              <Select
+                label="Add translation"
+                placeholder="Choose a language"
+                selectedKey={null}
+                onSelectionChange={(key) => {
+                  const parsed = translationLanguage.safeParse(key);
+                  if (parsed.success) addTranslation(n, parsed.data);
+                }}
+              >
+                {translationLanguages
+                  .filter((lang) => !translations[lang])
+                  .map((lang) => (
+                    <SelectItem key={lang} id={lang}>
+                      {noticeLanguages[lang].name}
+                    </SelectItem>
+                  ))}
+              </Select>
+            )}
+          </div>
+          <Field
+            label={language === "en" ? "Title" : "Translated title"}
+            dir={noticeLanguages[language].dir}
+            lang={language}
+            maxLength={130}
+            value={draftMessage.title}
+            onChange={(e) => {
+              const title = e.target.value;
+              set(
+                language === "en"
+                  ? { ...n, title }
+                  : {
+                      ...n,
+                      translations: {
+                        ...translations,
+                        [language]: { ...draftMessage, title },
+                      },
+                    },
+              );
+            }}
+          />
+          <div
+            className="noticeMessageEditor"
+            dir={noticeLanguages[language].dir}
+            lang={language}
+          >
+            <Textarea
+              label={
+                language === "en"
+                  ? "Public message and parent instructions"
+                  : "Translated message"
+              }
+              rows={7}
+              maxLength={5000}
+              value={draftMessage.body}
+              onChange={(body) => {
+                set(
+                  language === "en"
+                    ? { ...n, body }
+                    : {
+                        ...n,
+                        translations: {
+                          ...translations,
+                          [language]: { ...draftMessage, body },
+                        },
+                      },
+                );
+              }}
+            />
+          </div>
+          {language !== "en" && (
+            <Button
+              onClick={() => {
+                const remaining = { ...translations };
+                delete remaining[language];
+                set({ ...n, translations: remaining });
+                setLanguage("en");
+              }}
+            >
+              Remove translation
+            </Button>
           )}
           <p>
-            Review any names or room labels kept in English. Remove private
-            information and verify all changes before publishing.
+            Review each language before publishing. Remove private information
+            and check times, names and room labels.
           </p>
           <Button
             variant="primary"
             disabled={
               !n.title.trim() ||
               !n.body.trim() ||
-              !!(n.urdu && (!n.urdu.title.trim() || !n.urdu.body.trim()))
+              Object.values(translations).some(
+                (message) => !message.title.trim() || !message.body.trim(),
+              )
             }
             onClick={async () => {
               if (await run({ op: "draft", ...n })) set(undefined);

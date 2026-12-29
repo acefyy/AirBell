@@ -5,12 +5,17 @@ import {
   RiArrowRightLine,
   RiBuildingLine,
   RiSunLine,
+  RiMailLine,
 } from "@remixicon/react";
 import { Button } from "@/components/base/buttons/button";
+import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Chip } from "@/components/base/badges/chip";
 import { day, type Workspace, type Forecast } from "@/lib/model";
 import { briefRows, calendarFile } from "@/lib/brief";
-import { source, summary } from "@/lib/engine";
+import { source, summary, reviewThreshold } from "@/lib/engine";
+import { useState } from "react";
+import { Modal } from "./ui";
+import { morningBrief } from "@/lib/digest";
 import { DateTime } from "luxon";
 
 export function DailyBrief({
@@ -19,13 +24,22 @@ export function DailyBrief({
   date,
   version,
   review,
+  digest,
+  admin = false,
 }: {
   w: Workspace;
   f: Forecast;
   date: string;
   version: number;
+  admin?: boolean;
+  digest?: {
+    enabled: boolean;
+    busy: boolean;
+    change: (enabled: boolean) => void;
+  };
   review: (d: string) => void;
 }) {
+  const [preview, setPreview] = useState(false);
   const rows = briefRows(w, f, date);
   const approved = rows.filter((r) => r.change).length;
   const count = rows.filter((r) => r.pending).length;
@@ -60,6 +74,56 @@ export function DailyBrief({
           </div>
         )}
       </div>
+      <div className="print:hidden panel">
+        <div className="row spread wrap">
+          <div>
+            <h2>Morning email</h2>
+            <small>
+              {w.demo
+                ? "Explore a fictional email preview."
+                : "A short summary for staff before opening."}
+            </small>
+          </div>
+          <Button
+            variant="secondary"
+            leadingIcon={RiMailLine}
+            onClick={() => setPreview(true)}
+          >
+            Preview email
+          </Button>
+        </div>
+        {digest && (
+          <div className="print:hidden">
+            <Checkbox
+              isSelected={digest.enabled}
+              isDisabled={digest.busy}
+              onChange={digest.change}
+            >
+              Email me a morning brief on teaching days
+            </Checkbox>
+            <small>
+              Sent during the hour before school opens ({w.school.zone}).
+              Includes pending reviews and forecast gaps.
+            </small>
+          </div>
+        )}
+      </div>
+      {preview && (
+        <Modal title="Morning email preview" close={() => setPreview(false)}>
+          <small className="text-body-2-regular">
+            Subject · AirBell morning brief · {date}
+          </small>
+          <p className="whitespace-pre-wrap wrap-anywhere">
+            {morningBrief(w, f, date, admin)}
+          </p>
+          <small>
+            {w.demo
+              ? "Fictional demo. No email is sent."
+              : "Preview for selected day. Scheduled emails use the latest available forecast."}
+          </small>
+          <Button onClick={() => setPreview(false)}>Done</Button>
+        </Modal>
+      )}
       <article className="panel dailyBrief">
         <div className="row spread wrap">
           <div className="flex flex-col gap-1">
@@ -113,6 +177,13 @@ export function DailyBrief({
                     {a.room && " · " + a.room}
                     {a.outdoor && " · " + a.intensity}
                   </span>
+                  {a.extraPrecautions && (
+                    <span className="text-caption-1-medium text-accent-600">
+                      Extra precautions · Review from{" "}
+                      {reviewThreshold(a, w.school)} US AQI for outdoor
+                      activities
+                    </span>
+                  )}
                   {change && (
                     <p className="text-body-2-regular">
                       Previously {summary(change.before)}

@@ -7,11 +7,22 @@ import {
   activity,
   profile,
   seed,
-  today,
   demoScenario,
+  preventionRecord,
   type Workspace,
 } from "@/lib/model";
-import { conflict, decide, undo, applied, outdatedNotice } from "@/lib/engine";
+import {
+  changeOccurrence,
+  conflict,
+  decide,
+  undo,
+  applied,
+  outdatedNotice,
+} from "@/lib/engine";
+import {
+  noticeTranslationSchema,
+  translationsSchema,
+} from "@/lib/notice-language";
 import { noticeForecast } from "@/lib/family-notice";
 import { approveDay } from "@/lib/day-plan";
 import { forecast } from "@/lib/forecast";
@@ -22,9 +33,20 @@ const command = z.discriminatedUnion("op", [
   z.object({ op: z.literal("read"), refresh: z.boolean().optional() }),
   z.object({ op: z.literal("demo"), scenario: demoScenario.optional() }),
   z.object({ op: z.literal("exit") }),
+  z.object({ op: z.literal("prevention"), record: preventionRecord }),
+  z.object({ op: z.literal("digest"), enabled: z.boolean() }),
   z.object({ op: z.literal("profile"), school: profile }),
-  z.object({ op: z.literal("save"), items: z.array(activity).min(1).max(200) }),
-  z.object({ op: z.enum(["remove", "undo", "publish", "withdraw"]), id }),
+  z.object({
+    op: z.literal("save"),
+    occurrence: z.iso.date().optional(),
+    items: z.array(activity).min(1).max(200),
+  }),
+  z.object({
+    op: z.literal("remove"),
+    id,
+    occurrence: z.iso.date().optional(),
+  }),
+  z.object({ op: z.enum(["undo", "publish", "withdraw"]), id }),
   z.object({
     op: z.literal("approveDay"),
     date: z.iso.date(),
@@ -46,12 +68,8 @@ const command = z.discriminatedUnion("op", [
     decisions: z.array(id).min(1).max(500),
     title: z.string().trim().min(1).max(130),
     body: z.string().trim().min(1).max(5000),
-    urdu: z
-      .object({
-        title: z.string().trim().min(1).max(130),
-        body: z.string().trim().min(1).max(5000),
-      })
-      .optional(),
+    translations: translationsSchema.optional(),
+    urdu: noticeTranslationSchema.optional(),
   }),
   z.object({
     op: z.enum(["invite", "revoke"]),
@@ -139,12 +157,30 @@ export async function POST(r: Request) {
       return reply({ error: "School unavailable" }, 404);
     const w: Workspace = row.data;
     let version = row.version;
+    const digestAvailable = !!member && !!process.env.CRON_SECRET && !demo;
+    if (c.op === "digest") {
+      if (!member || (c.enabled && !digestAvailable))
+        throw Error("Morning emails are unavailable.");
+      const updated = await db
+        .update(members)
+        .set({ morningDigest: c.enabled })
+        .where(and(eq(members.userId, member.userId), eq(members.school, key)))
+        .returning();
+      if (!updated.length) throw Error("Refresh your membership.");
+      return reply({ morningDigest: c.enabled });
+    }
     if (!created && c.op !== "read" && c.op !== "demo") {
       if (raw.version !== version)
         return reply(
           { error: "Schedule changed. Refresh before continuing." },
           409,
         );
+      if (c.op === "prevention") {
+        w.prevention = [
+          ...(w.prevention ?? []).filter((r) => r.date !== c.record.date),
+          c.record,
+        ];
+      }
       if (c.op === "profile") {
         for (const a of w.items) {
           const issue = conflict(a, [], c.school);
@@ -152,7 +188,10 @@ export async function POST(r: Request) {
         }
         w.school = c.school;
       }
-      if (c.op === "save")
+      if (c.op === "save" && c.occurrence) {
+        if (c.items.length !== 1) throw Error("Select a single occurrence.");
+        changeOccurrence(w, c.items[0].id, c.occurrence, c.items[0]);
+      } else if (c.op === "save")
         for (const item of c.items) {
           const old = w.items.find((v) => v.id === item.id);
           item.skip = old?.skip || [];
@@ -160,7 +199,10 @@ export async function POST(r: Request) {
           if (issue) throw Error(item.name + " · " + issue);
           w.items = w.items.filter((v) => v.id !== item.id).concat(item);
         }
-      if (c.op === "remove") w.items = w.items.filter((v) => v.id !== c.id);
+      if (c.op === "remove") {
+        if (c.occurrence) changeOccurrence(w, c.id, c.occurrence);
+        else w.items = w.items.filter((v) => v.id !== c.id);
+      }
       if (c.op === "approveDay")
         approveDay(
           w,
@@ -194,12 +236,12 @@ export async function POST(r: Request) {
           id: c.id,
           title: c.title,
           body: c.body,
-          urdu: c.urdu,
+          translations: c.translations ?? (c.urdu ? { ur: c.urdu } : undefined),
           forecast: noticeForecast(selected),
           decisions: c.decisions,
           published: false,
           school: w.school.name,
-          date: today(w.school, w.demo),
+          date: selected[0].before.date,
           demo: w.demo,
         });
       }
@@ -273,6 +315,9 @@ export async function POST(r: Request) {
       version,
       role,
       teachers,
+      morningDigest: member?.morningDigest ?? false,
+      digestAvailable:
+        (!!member || created) && !!process.env.CRON_SECRET && !demo,
       f: await forecast(w.school, w.demo, c.op === "read" && c.refresh),
       email: session?.user.email,
       account: session?.user.id,

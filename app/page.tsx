@@ -10,7 +10,7 @@ import {
   Walkthrough,
   ReturnFlight,
 } from "@/components/Landing";
-import { landingExample } from "@/lib/landing-example";
+import { demoScenarios, landingExample } from "@/lib/landing-example";
 import "@fontsource-variable/manrope";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "@fontsource-variable/caveat";
@@ -58,6 +58,27 @@ const questions = [
 ] as const;
 export default function Home() {
   const example = landingExample();
+  const scenarios = demoScenarios();
+  const scenarioCopy = {
+    standard: {
+      title: "A school day",
+      description:
+        "Review assemblies, recess and PE together. Keep the timetable working as conditions change.",
+      action: "Standard demo",
+    },
+    respiratory: {
+      title: "Respiratory prevention",
+      description:
+        "Compare two outdoor activities under the same forecast, apply extra respiratory precautions and share a family notice.",
+      action: "Respiratory prevention",
+    },
+    "no-indoor": {
+      title: "No indoor rooms",
+      description:
+        "Explore a school with limited space. Review possible time changes and activities that still need a decision.",
+      action: "No indoor rooms",
+    },
+  };
   return (
     <div className="landing" id="top">
       <main>
@@ -107,6 +128,76 @@ export default function Home() {
         </section>
         <Walkthrough example={example} />
         <section
+          className="scenarioSection wrapWidth"
+          id="scenarios"
+          aria-labelledby="scenario-title"
+        >
+          <div className="scenarioIntro">
+            <div>
+              <span className="kicker">Explore the demo</span>
+              <h2 id="scenario-title">
+                Every school day
+                <br />
+                <em>is different.</em>
+              </h2>
+            </div>
+            <p>
+              Choose a fictional school scenario and see how AirBell helps staff
+              protect playtime, review uncertainty and communicate changes to
+              families.
+            </p>
+          </div>
+          <div className="scenarioGrid">
+            {scenarios.map(({ scenario, before, after, preserved, clubs }) => {
+              const info = scenarioCopy[scenario];
+              return (
+                <article className="scenarioCard" key={scenario}>
+                  <small>Fictional forecast</small>
+                  <h3>{info.title}</h3>
+                  <p>{info.description}</p>
+                  <div className="scenarioMetric">
+                    <span>Modeled minutes at or above review threshold</span>
+                    <strong>
+                      {before} <ArrowRight aria-hidden /> {after}
+                      <small> min</small>
+                    </strong>
+                    <span>
+                      {preserved} activity minutes retained in proposed moves
+                    </span>
+                  </div>
+                  {clubs.length > 0 && (
+                    <div className="scenarioPrecautions">
+                      {clubs.map((club) => (
+                        <div key={club.name}>
+                          <b>{club.name}</b>
+                          <span>
+                            {club.peak} AQI · Review from {club.threshold}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <FlightLink
+                    className="pill light"
+                    href={
+                      scenario === "standard"
+                        ? "/planner?demo"
+                        : "/planner?demo=" + scenario
+                    }
+                    aria-label={info.action}
+                  >
+                    Open scenario <ArrowRight />
+                  </FlightLink>
+                </article>
+              );
+            })}
+          </div>
+          <p className="scenarioFootnote">
+            Proposed schedules use the same simulated forecast and example
+            school policies. These totals describe scheduled activity time.
+          </p>
+        </section>
+        <section
           className="answers wrapWidth"
           id="faq"
           aria-labelledby="faqTitle"
@@ -143,12 +234,9 @@ export default function Home() {
               Open the demo <ArrowRight />
             </FlightLink>
             <nav className="closingScenarios" aria-label="Demo scenarios">
-              <FlightLink href="/planner?demo=no-indoor">
-                No indoor rooms <ArrowRight aria-hidden />
-              </FlightLink>
-              <FlightLink href="/planner?demo=early-years">
-                Early-years play <ArrowRight aria-hidden />
-              </FlightLink>
+              <a href="#scenarios">
+                Explore all scenarios <ArrowRight aria-hidden />
+              </a>
             </nav>
           </div>
         </section>

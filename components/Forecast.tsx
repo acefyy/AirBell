@@ -133,9 +133,9 @@ export function ForecastChart({
                     ifOverflow="extendDomain"
                   />
                 )}
-                {metric === "aqi" && s.earlyYearsLimit && (
+                {metric === "aqi" && s.precautionLimit && (
                   <ReferenceLine
-                    y={s.earlyYearsLimit}
+                    y={s.precautionLimit}
                     stroke="var(--color-text-tertiary)"
                     strokeDasharray="2 4"
                   />
@@ -167,8 +167,10 @@ export function ForecastChart({
               ? "School review threshold " +
                 s.limit +
                 " US AQI" +
-                (s.earlyYearsLimit
-                  ? " · Early years " + s.earlyYearsLimit + " US AQI (dotted)"
+                (s.precautionLimit
+                  ? " · Extra precautions " +
+                    s.precautionLimit +
+                    " US AQI (dotted)"
                   : "")
               : "Hourly concentration in µg/m³"}
           </p>
@@ -203,7 +205,15 @@ export function Credit({ f, s }: { f: Forecast; s: School }) {
         AirNow schools guide
       </a>{" "}
       ·{" "}
-      <a href="https://aqi.punjab.gov.pk/health-advisory">Punjab advisories</a>
+      {f.demo ? (
+        <a href="https://aqi.punjab.gov.pk/health-advisory">
+          Punjab advisories
+        </a>
+      ) : (
+        <a href="https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication">
+          WHO air pollution guidance
+        </a>
+      )}
     </footer>
   );
 }

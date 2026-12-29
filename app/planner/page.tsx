@@ -11,6 +11,7 @@ import {
 } from "@remixicon/react";
 import { DailyBrief } from "@/components/DailyBrief";
 import { DayPlan } from "@/components/DayPlan";
+import { Prevention } from "@/components/Prevention";
 import { Overview } from "@/components/Overview";
 import { Month } from "@/components/Month";
 import type { CalendarView } from "@/lib/calendar";
@@ -46,6 +47,8 @@ type Data = {
   version: number;
   email: string;
   account: string;
+  morningDigest?: boolean;
+  digestAvailable?: boolean;
   teachers: { name: string; id: string }[];
 };
 async function request(payload: Record<string, unknown>, signal?: AbortSignal) {
@@ -153,6 +156,13 @@ function Planner({
     fail("");
     try {
       const d = await request({ ...args, version: data?.version });
+      if (args.op === "digest" && d && data) {
+        set(
+          (current) =>
+            current && { ...current, morningDigest: d.morningDigest },
+        );
+        return true;
+      }
       if (d?.w && !data?.w) go(today(d.w.school, d.w.demo));
       if (
         args.op === "save" &&
@@ -280,7 +290,7 @@ function Planner({
     date,
     w,
     f,
-    edit: (a: Activity) => edit(w.items.find((b) => b.id === a.id)),
+    edit: (a: Activity) => edit(a),
     review,
     openPlan: () => planDay(true),
   };
@@ -391,18 +401,23 @@ function Planner({
           )}
         {visiblePage === "Overview" &&
           w.scenario &&
-          w.scenario !== "standard" && (
+          (w.scenario === "respiratory" || w.scenario === "no-indoor") && (
             <div className="panel">
               <h2>
-                {w.scenario === "early-years"
-                  ? "Early-years play"
+                {w.scenario === "respiratory"
+                  ? "Respiratory prevention"
                   : "No indoor rooms"}
               </h2>
               <p>
-                {w.scenario === "early-years"
-                  ? "In the starting timetable, preschool and Grade 4 share an 88 US AQI forecast at noon. The preschool group starts with a 75 US AQI review threshold, while Grade 4 follows the school’s 101 US AQI threshold."
+                {w.scenario === "respiratory"
+                  ? "In the starting timetable, two outdoor clubs share an 88 US AQI forecast at noon. The skills club has a more conservative 75 US AQI school review policy, while the games club follows the general threshold of 101."
                   : "This school has no approved indoor alternatives. See which outdoor activities can be moved to a different time and which still need staff review."}
               </p>
+              {w.scenario === "respiratory" && (
+                <Button onClick={() => navigate("Prevention")}>
+                  Open prevention workflow
+                </Button>
+              )}
             </div>
           )}
         {visiblePage === "Overview" && (
@@ -440,9 +455,31 @@ function Planner({
             )}
           </>
         )}
+        {visiblePage === "Prevention" && (
+          <Prevention
+            key={date + data.version}
+            {...props}
+            go={go}
+            run={run}
+            busy={busy}
+          />
+        )}
         {visiblePage === "Review" && <Review {...props} run={run} />}
         {visiblePage === "Daily brief" && (
-          <DailyBrief {...props} version={data.version} />
+          <DailyBrief
+            {...props}
+            version={data.version}
+            admin={canNotify}
+            digest={
+              data.digestAvailable || data.morningDigest
+                ? {
+                    enabled: !!data.morningDigest,
+                    busy,
+                    change: (enabled) => run({ op: "digest", enabled }),
+                  }
+                : undefined
+            }
+          />
         )}
         {visiblePage === "Impact" && <Impact {...props} />}
         {visiblePage === "Notices" && <Notices w={w} date={date} run={run} />}

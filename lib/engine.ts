@@ -81,13 +81,42 @@ export function conflict(a: Activity, items: Activity[], s: School) {
   }
   return "";
 }
-export function reviewThreshold(a: Pick<Activity, "earlyYears">, s: School) {
-  return a.earlyYears
-    ? Math.min(s.earlyYearsLimit ?? s.limit, s.limit)
+export function changeOccurrence(
+  w: Workspace,
+  id: string,
+  date: string,
+  replacement?: Activity,
+) {
+  const series = w.items.find((a) => a.id === id);
+  if (!series?.weekly || !on([series], date).length)
+    throw Error("This weekly occurrence is unavailable.");
+  const next = w.items.map((a) =>
+    a === series ? { ...a, skip: [...a.skip, date] } : a,
+  );
+  if (replacement) {
+    if (
+      replacement.date !== date ||
+      replacement.weekly ||
+      replacement.id !== id
+    )
+      throw Error("Edit only the selected date.");
+    const event = { ...replacement, id: crypto.randomUUID(), skip: [] };
+    const issue = conflict(event, next, w.school);
+    if (issue) throw Error(issue);
+    next.push(event);
+  }
+  w.items = next;
+}
+export function reviewThreshold(
+  a: Pick<Activity, "extraPrecautions">,
+  s: School,
+) {
+  return a.extraPrecautions
+    ? Math.min(s.precautionLimit ?? s.limit, s.limit)
     : s.limit;
 }
 export function measure(
-  a: Pick<Activity, "date" | "start" | "end" | "outdoor" | "earlyYears">,
+  a: Pick<Activity, "date" | "start" | "end" | "outdoor" | "extraPrecautions">,
   s: School,
   f: Forecast,
   checkedAt = Date.now(),
@@ -184,10 +213,10 @@ export function plan(a: Activity, w: Workspace, f: Forecast) {
       "Incomplete or stale forecast. Check local guidance before proceeding.",
     );
   if (!risk) return result("Keep", "Below the activity’s review threshold");
-  const why =
+  let why =
     risk +
     " min at or above the " +
-    (a.earlyYears && s.earlyYearsLimit ? "early-years" : "school") +
+    (a.extraPrecautions && s.precautionLimit ? "respiratory" : "school") +
     " threshold of " +
     reviewThreshold(a, s) +
     " US AQI. ";
@@ -200,7 +229,20 @@ export function plan(a: Activity, w: Workspace, f: Forecast) {
       .includes(a.alternative)
   ) {
     const inside = { ...base, outdoor: false, room: a.alternative };
-    if (!conflict(inside, w.items, s))
+    const limit = s.roomLimits?.find((rule) => rule.room === a.alternative);
+    if (limit?.unavailable === a.date)
+      why += a.alternative + " is unavailable on this date. ";
+    else if (limit?.capacity && !a.groupSize)
+      why += "Enter group size to check capacity in " + a.alternative + ". ";
+    else if (limit?.capacity && a.groupSize && a.groupSize > limit.capacity)
+      why +=
+        a.alternative +
+        " holds " +
+        limit.capacity +
+        " people for a group of " +
+        a.groupSize +
+        ". ";
+    else if (!conflict(inside, w.items, s))
       return result(
         "Move indoors",
         why + "Room available. Verify indoor air and suitability.",
@@ -304,6 +346,12 @@ export function outdatedNotice(
   if (!ids.size || referenced.length !== ids.size) return true;
   const dates = new Set(referenced.map((h) => h.before.date));
   return current.some((h) => dates.has(h.before.date) && !ids.has(h.id));
+}
+export function retainedMinutes(before: Activity, after: Activity) {
+  return Math.min(
+    minutes(before.end) - minutes(before.start),
+    minutes(after.end) - minutes(after.start),
+  );
 }
 export function impact(w: Workspace, f: Forecast, date: string) {
   const items = on(w.items, date);

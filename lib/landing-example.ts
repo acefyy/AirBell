@@ -1,6 +1,7 @@
 import { example } from "./forecast";
 import { on, seed, today } from "./model";
-import { plan, measure } from "./engine";
+import { previewDay } from "./day-plan";
+import { plan, measure, reviewThreshold } from "./engine";
 
 export function landingExample() {
   const schoolDay = seed();
@@ -32,5 +33,21 @@ export function landingExample() {
     .slice(7, 15)
     .map((hour, index) => ({ hour: 7 + index, aqi: hour.aqi! }));
   return { rows, hours, school: school.name, limit: school.limit };
+}
+export function demoScenarios() {
+  return (["standard", "respiratory", "no-indoor"] as const).map((scenario) => {
+    const w = seed(scenario);
+    const f = example(w.school);
+    const date = today(w.school, true);
+    const { before, after, preserved } = previewDay(w, f, date);
+    const clubs = on(w.items, date)
+      .filter((a) => a.extraPrecautions || a.name === "Outdoor games club")
+      .map((a) => ({
+        name: a.name,
+        peak: measure(a, w.school, f).peak,
+        threshold: reviewThreshold(a, w.school),
+      }));
+    return { scenario, before, after, preserved, clubs };
+  });
 }
 export type LandingExample = ReturnType<typeof landingExample>;

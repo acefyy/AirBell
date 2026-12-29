@@ -4,6 +4,7 @@ import {
   RiLayoutGridLine,
   RiCalendar2Line,
   RiListCheck3,
+  RiShieldCheckLine,
   RiFileList3Line,
   RiMegaphoneLine,
   RiBarChartBoxLine,
@@ -18,7 +19,10 @@ import {
   RiTimeLine,
 } from "@remixicon/react";
 import { parseDate } from "@internationalized/date";
-import { DashboardSidebar, type SchoolLink } from "@/components/application/dashboard/dashboard-sidebar";
+import {
+  DashboardSidebar,
+  type SchoolLink,
+} from "@/components/application/dashboard/dashboard-sidebar";
 import { Drawer } from "@/components/base/drawer/drawer";
 import { Button } from "@/components/base/buttons/button";
 import { IconButton } from "@/components/base/buttons/icon-button";
@@ -39,6 +43,7 @@ const nav = [
   ["Overview", RiLayoutGridLine],
   ["Timetable", RiCalendar2Line],
   ["Review", RiListCheck3],
+  ["Prevention", RiShieldCheckLine],
   ["Daily brief", RiFileList3Line],
   ["Notices", RiMegaphoneLine],
   ["Impact", RiBarChartBoxLine],

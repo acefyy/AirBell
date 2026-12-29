@@ -16,7 +16,12 @@ import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Chip } from "@/components/base/badges/chip";
 import { ProgressTrack } from "@/components/base/progress/progress";
 import { day, type Workspace, type Forecast } from "@/lib/model";
-import { source, summary } from "@/lib/engine";
+import {
+  source,
+  summary,
+  retainedMinutes,
+  reviewThreshold,
+} from "@/lib/engine";
 import { previewDay } from "@/lib/day-plan";
 import { cx } from "@/utils/cx";
 import type { Run } from "./Forms";
@@ -36,10 +41,15 @@ export function DayPlan({
 }) {
   const [excluded, setExcluded] = useState(new Set<string>());
   const [saving, wait] = useState(false);
-  const { rows, choices, before, after, incomplete } = useMemo(
-    () => previewDay(w, f, date, excluded),
-    [w, f, date, excluded],
-  );
+  const {
+    rows,
+    choices,
+    before,
+    after,
+    incomplete,
+    preserved,
+    missingMinutes,
+  } = useMemo(() => previewDay(w, f, date, excluded), [w, f, date, excluded]);
   const n = choices.length;
   const all = rows.every((r) => r.included || !r.p.after);
   return (
@@ -66,7 +76,7 @@ export function DayPlan({
             <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="text-body-medium text-text-primary">
                 Outdoor minutes at or above{" "}
-                {w.school.earlyYearsLimit
+                {w.school.precautionLimit
                   ? "each activity’s review threshold"
                   : w.school.limit + " US AQI"}
               </span>
@@ -90,6 +100,11 @@ export function DayPlan({
                 <span className="w-14 text-end">{value} min</span>
               </div>
             ))}
+            <p className="text-body-2-regular">
+              {preserved} activity minutes preserved by moving indoors or
+              changing time. {missingMinutes} outdoor minutes without forecast
+              coverage.
+            </p>
             {incomplete && (
               <p>
                 Partial totals only. Activities with missing coverage need
@@ -158,6 +173,24 @@ export function DayPlan({
                     </>
                   )}
                 </div>
+                {a.extraPrecautions && (
+                  <div className="rounded-xl bg-background-primary-default p-3 text-body-2-regular">
+                    <strong>Extra respiratory precautions</strong>
+                    <p>
+                      {w.demo ? "Example school policy" : "School policy"} ·
+                      Review from {reviewThreshold(a, w.school)} US AQI. General
+                      threshold {w.school.limit} US AQI.
+                    </p>
+                    {included && p.after && (
+                      <p>
+                        {retainedMinutes(a, p.after)} min retained ·{" "}
+                        {p.after.outdoor
+                          ? p.after.start
+                          : p.after.room || "Indoors"}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <p className="text-body-2-regular">
                   <span className="text-body-2-medium text-text-primary">
                     {p.after ? p.action : "Review separately"}

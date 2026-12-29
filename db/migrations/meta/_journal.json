@@ -8,6 +8,13 @@
       "when": 1798392475119,
       "tag": "0000_sparkling_micromacro",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798485938855,
+      "tag": "0001_morning_digest",
+      "breakpoints": true
     }
   ]
 }
