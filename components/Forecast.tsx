@@ -186,11 +186,13 @@ export function ForecastChart({
 export function Credit({ f, s }: { f: Forecast; s: School }) {
   const stamp = (t: number) =>
     DateTime.fromMillis(t, { zone: s.zone }).toFormat("dd LLL HH:mm");
+  if (f.demo) return null;
   return (
-    <footer>
+    <footer className="border-t border-separator-border pt-3 text-caption-1-regular">
       <b>{source(f.demo)} · US AQI</b> ·{" "}
       {f.hours.length
-        ? (f.demo ? "Simulated" : "Area model retrieved " + stamp(f.at)) +
+        ? "Area model retrieved " +
+          stamp(f.at) +
           " · through " +
           stamp(f.hours.at(-1)!.t + 3600000)
         : "Unavailable or stale"}{" "}
@@ -205,15 +207,9 @@ export function Credit({ f, s }: { f: Forecast; s: School }) {
         AirNow schools guide
       </a>{" "}
       ·{" "}
-      {f.demo ? (
-        <a href="https://aqi.punjab.gov.pk/health-advisory">
-          Punjab advisories
-        </a>
-      ) : (
-        <a href="https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication">
-          WHO air pollution guidance
-        </a>
-      )}
+      <a href="https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication">
+        WHO air pollution guidance
+      </a>
     </footer>
   );
 }

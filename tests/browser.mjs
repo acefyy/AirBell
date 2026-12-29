@@ -126,7 +126,17 @@ try {
     "Landing anchors stay on-page",
   );
   await p.getByText("Try demo").click();
+  await p.getByRole("region",{name:"Demo workspace"}).waitFor();
+  await flight.waitFor({ state: "hidden" });
   await see("Outdoor activities");
+  assert.equal(await p.getByRole("region",{name:"Demo workspace"}).count(),1);
+  assert.equal(await p.getByRole("button",{name:"Exit demo",exact:true}).count(),1);
+  assert.equal(await p.getByRole("button",{name:"Help & FAQ",exact:true}).count(),0);
+  await click("Notifications");
+  await p.getByRole("dialog",{name:"Notifications"}).getByText("Outdoor activities to review").waitFor();
+  await p.waitForFunction(()=>document.activeElement?.closest('[role="dialog"]'));
+  await p.keyboard.press("Escape");
+  await p.getByRole("dialog",{name:"Notifications"}).waitFor({state:"hidden"});
   await flight.waitFor({ state: "hidden" });
   assert.deepEqual(await phaseChanges.jsonValue(), [
     "entering",
@@ -178,13 +188,13 @@ try {
   await see("Dec 29, 2026");
   await click("Menu");
   await p.getByRole("dialog").getByRole("button", { name: "Overview" }).click();
-  await click("Demo day");
+  await click("Reset date");
   await p.getByText("PM₁₀", { exact: true }).click();
   await see("Hourly concentration");
   await p.getByText("US AQI", { exact: true }).click();
   await click("Next");
   await see("Dec 29, 2026");
-  await click("Demo day");
+  await click("Reset date");
   await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await snap("overview", 320);
   await click("Dec 28, 2026");
@@ -198,7 +208,7 @@ try {
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 320);
   await click("Apply");
   await see("Dec 30, 2026");
-  await click("Demo day");
+  await click("Reset date");
   for (const n of [390, 768, 1024, 1440]) await snap("overview", n);
   await click("Collapse sidebar");
   await click("Expand sidebar");
@@ -287,7 +297,6 @@ try {
   const details = p.getByRole("dialog", { name: "Football practice" });
   assert.match(await details.innerText(), /Weekly on Monday/);
   assert.match(await details.innerText(), /Unknown AQI · Needs review/);
-  assert.match(await details.innerText(), /Simulated forecast/);
   await details.getByRole("button", { name: "Edit activity" }).click();
   assert.equal(await p.getByLabel("First date", { exact: true }).inputValue(), "2026-12-28");
   await p.getByLabel("Activity name", { exact: true }).fill("Football skills practice");
@@ -297,7 +306,7 @@ try {
   await list.getByRole("button", { name: /Football skills practice/ }).waitFor();
   await p.keyboard.press("Escape");
   await list.waitFor({ state: "hidden" });
-  await click("Demo day");
+  await click("Reset date");
   await dec28.getByRole("button", { name: /^\+4 more activities/ }).click();
   await list.getByRole("button", { name: /Football skills practice/ }).waitFor();
   await p.keyboard.press("Escape");
@@ -318,7 +327,7 @@ try {
     .click();
   await see("Daily agenda");
   await see("Dec 29, 2026");
-  await click("Demo day");
+  await click("Reset date");
   await view("Week");
   await click("Add activity");
   await p.getByLabel("Activity name", { exact: true }).fill("New event");
@@ -431,7 +440,7 @@ try {
   await p.setViewportSize({ width: 1440, height: 900 });
   await click("Daily brief");
   await click("Preview email");
-  await p.getByRole("dialog", {name:"Morning email preview"}).getByText("Fictional demo. No email is sent.").waitFor();
+  await p.getByRole("dialog", {name:"Morning email preview"}).getByText("Preview only. Opening this does not send an email.").waitFor();
   await click("Done");
   await see("Previously 07:30");
   const download = p.waitForEvent("download");
@@ -473,10 +482,11 @@ try {
     .getAttribute("href");
   await click("Next");
   await see("No changes for this day");
-  await click("Demo day");
+  await click("Reset date");
   await p.setViewportSize({ width: 1440, height: 900 });
   await p.locator("aside nav button").filter({ hasText: "Review" }).click();
   await click("Undo");
+  await click("Notifications");
   await click("Check notices");
   await see("This link is still public");
   assert.equal((await pub.goto(publicNotice)).status(), 200);

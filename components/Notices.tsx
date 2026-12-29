@@ -134,7 +134,12 @@ export function Notices({
                   : "Create a fresh draft from the current schedule."}
               </p>
             )}
-            <p className="whitespace-pre-wrap">{v.body}</p>
+            <details>
+              <summary className="cursor-pointer text-body-2-medium text-text-secondary">
+                Read message
+              </summary>
+              <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{v.body}</p>
+            </details>
             <div className="row wrap">
               {v.published ? (
                 <>

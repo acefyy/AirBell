@@ -398,7 +398,7 @@ export function Month({
                       {event.incomplete
                         ? "Forecast coverage is incomplete for this activity. "
                         : "Peak hourly US AQI for this activity. "}
-                      {f.demo ? "Simulated forecast. " : "Modeled forecast. "}
+                      {!f.demo && "Modeled forecast. "}
                       Check local alerts before going outdoors.
                     </p>
                   </div>

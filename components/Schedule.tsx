@@ -465,7 +465,7 @@ export function Review({
               </div>
             </div>
             <small>
-              {source(f.demo)} ·{" "}
+              {!f.demo && source(false) + " · "}
               {p.peak === null
                 ? "Incomplete coverage"
                 : "Full interval modeled"}{" "}

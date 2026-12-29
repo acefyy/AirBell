@@ -74,40 +74,6 @@ export function DailyBrief({
           </div>
         )}
       </div>
-      <div className="print:hidden panel">
-        <div className="row spread wrap">
-          <div>
-            <h2>Morning email</h2>
-            <small>
-              {w.demo
-                ? "Explore a fictional email preview."
-                : "A short summary for staff before opening."}
-            </small>
-          </div>
-          <Button
-            variant="secondary"
-            leadingIcon={RiMailLine}
-            onClick={() => setPreview(true)}
-          >
-            Preview email
-          </Button>
-        </div>
-        {digest && (
-          <div className="print:hidden">
-            <Checkbox
-              isSelected={digest.enabled}
-              isDisabled={digest.busy}
-              onChange={digest.change}
-            >
-              Email me a morning brief on teaching days
-            </Checkbox>
-            <small>
-              Sent during the hour before school opens ({w.school.zone}).
-              Includes pending reviews and forecast gaps.
-            </small>
-          </div>
-        )}
-      </div>
       {preview && (
         <Modal title="Morning email preview" close={() => setPreview(false)}>
           <small className="text-body-2-regular">
@@ -118,7 +84,7 @@ export function DailyBrief({
           </p>
           <small>
             {w.demo
-              ? "Fictional demo. No email is sent."
+              ? "Preview only. Opening this does not send an email."
               : "Preview for selected day. Scheduled emails use the latest available forecast."}
           </small>
           <Button onClick={() => setPreview(false)}>Done</Button>
@@ -128,7 +94,6 @@ export function DailyBrief({
         <div className="row spread wrap">
           <div className="flex flex-col gap-1">
             <span className="text-body-2-medium text-accent-600">
-              {w.demo ? "Fictional demo · " : ""}
               {w.school.name}
             </span>
             <h2>{day(date).toFormat("cccc, d LLLL yyyy")}</h2>
@@ -199,7 +164,7 @@ export function DailyBrief({
           })}
         </ol>
         <p className="text-caption-1-regular text-text-secondary break-inside-avoid">
-          AirBell · {source(w.demo)}
+          {w.demo ? "AirBell · Sample schedule" : "AirBell · " + source(false)}
           {!f.hours.length
             ? " · Unavailable"
             : !f.demo
@@ -212,6 +177,36 @@ export function DailyBrief({
           and current conditions before activities.
         </p>
       </article>
+      <div className="print:hidden rounded-2xl border border-separator-border px-3 py-2">
+        <div className="row spread wrap">
+          <div>
+            <h2>Morning email</h2>
+            <small>A short summary for staff before opening.</small>
+          </div>
+          <Button
+            variant="secondary"
+            leadingIcon={RiMailLine}
+            onClick={() => setPreview(true)}
+          >
+            Preview email
+          </Button>
+        </div>
+        {digest && (
+          <div className="print:hidden">
+            <Checkbox
+              isSelected={digest.enabled}
+              isDisabled={digest.busy}
+              onChange={digest.change}
+            >
+              Email me a morning brief on teaching days
+            </Checkbox>
+            <small>
+              Sent during the hour before school opens ({w.school.zone}).
+              Includes pending reviews and forecast gaps.
+            </small>
+          </div>
+        )}
+      </div>
     </>
   );
 }

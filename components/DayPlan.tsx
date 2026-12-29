@@ -201,8 +201,9 @@ export function DayPlan({
             ))}
           </div>
           <p className="text-body-2-regular">
-            {source(f.demo)} · {w.school.zone}. Only the selected occurrences
-            will change. Other dates and parent notices stay as they are.
+            {!f.demo && source(false) + " · "}
+            {w.school.zone}. Only the selected occurrences will change. Other
+            dates and parent notices stay as they are.
           </p>
           {n > 200 && (
             <p className="error">Choose up to 200 changes at once.</p>

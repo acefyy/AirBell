@@ -31,6 +31,7 @@ import { Credit } from "@/components/Forecast";
 import { Notices } from "@/components/Notices";
 import {
   today,
+  day,
   empty,
   minutes,
   clock,
@@ -317,6 +318,67 @@ function Planner({
     (n) => n.published && outdatedNotice(n, current),
   );
 
+  const notifications = [
+    ...(count > 0
+      ? [
+          {
+            id: "review",
+            title: "Outdoor activities to review",
+            description: `${count} ${count === 1 ? "activity needs" : "activities need"} a decision.`,
+            timestamp: day(date).toFormat("d LLL"),
+            label: "Open review",
+            open: () => review(date),
+          },
+        ]
+      : []),
+    ...(s.restriction
+      ? [
+          {
+            id: "restriction",
+            title: "Local restriction",
+            description: s.restriction,
+            timestamp: "",
+            label: "Open review",
+            open: () => review(date),
+          },
+        ]
+      : []),
+    ...(canNotify && outdated
+      ? [
+          {
+            id: "notices",
+            title: "Published notice needs updating",
+            description:
+              "A public notice refers to a schedule that has changed.",
+            timestamp: "",
+            label: "Check notices",
+            open: () => navigate("Notices"),
+          },
+        ]
+      : []),
+    ...[...(w.prevention ?? [])]
+      .filter((record) => record.observation === "reported" && !record.referred)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 1)
+      .map((record) => ({
+        id: "prevention",
+        title: "Respiratory follow-up due",
+        description: "A staff report is awaiting a response in Prevention.",
+        timestamp: day(record.date).toFormat("d LLL"),
+        label: "Open prevention",
+        open: () => {
+          go(record.date);
+          navigate("Prevention");
+        },
+      })),
+  ].map(({ label, ...item }) => ({
+    ...item,
+    category: "activity" as const,
+    group: "",
+    status: "information" as const,
+    actions: [{ id: "open", label }],
+  }));
+
   return (
     <>
       {!settingsOpen && alert}
@@ -332,6 +394,7 @@ function Planner({
           date,
           page: visiblePage,
           count,
+          notifications,
           calendarView,
           busy,
           go,
@@ -354,51 +417,40 @@ function Planner({
         {s.restriction && (
           <p className="error">Local restriction · {s.restriction}</p>
         )}
-        {canNotify && outdated && visiblePage !== "Notices" && (
-          <div role="alert" className="error row spread wrap">
-            A public notice refers to a schedule that has changed.
-            <Button onClick={() => navigate("Notices")}>Check notices</Button>
+        {visiblePage === "Overview" && approved.length > 0 && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-3 bg-accent-50 rounded-2xl px-4 py-3"
+          >
+            <div className="flex items-center gap-2 text-body-medium text-text-primary me-auto">
+              <RiCheckboxCircleLine
+                aria-hidden
+                className="size-5 text-accent-600 shrink-0"
+              />
+              {approved.length} {approved.length === 1 ? "change" : "changes"}{" "}
+              approved for this day
+            </div>
+            <div className="row wrap">
+              <Button
+                size="small"
+                variant="ghost"
+                leadingIcon={RiBarChartBoxLine}
+                onClick={() => navigate("Impact")}
+              >
+                View impact
+              </Button>
+              {canNotify && (
+                <Button
+                  size="small"
+                  leadingIcon={RiMegaphoneLine}
+                  onClick={() => navigate("Notices")}
+                >
+                  Parent notices
+                </Button>
+              )}
+            </div>
           </div>
         )}
-        {(visiblePage === "Overview" ||
-          visiblePage === "Review" ||
-          visiblePage === "Impact") &&
-          approved.length > 0 && (
-            <div
-              role="status"
-              className="flex flex-wrap items-center gap-3 bg-accent-50 rounded-2xl px-4 py-3"
-            >
-              <div className="flex items-center gap-2 text-body-medium text-text-primary me-auto">
-                <RiCheckboxCircleLine
-                  aria-hidden
-                  className="size-5 text-accent-600 shrink-0"
-                />
-                {approved.length} {approved.length === 1 ? "change" : "changes"}{" "}
-                approved for this day
-              </div>
-              <div className="row wrap">
-                {visiblePage !== "Impact" && (
-                  <Button
-                    size="small"
-                    variant="ghost"
-                    leadingIcon={RiBarChartBoxLine}
-                    onClick={() => navigate("Impact")}
-                  >
-                    View impact
-                  </Button>
-                )}
-                {canNotify && (
-                  <Button
-                    size="small"
-                    leadingIcon={RiMegaphoneLine}
-                    onClick={() => navigate("Notices")}
-                  >
-                    Parent notices
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
         {visiblePage === "Overview" &&
           w.scenario &&
           (w.scenario === "respiratory" || w.scenario === "no-indoor") && (
@@ -481,7 +533,20 @@ function Planner({
             }
           />
         )}
-        {visiblePage === "Impact" && <Impact {...props} />}
+        {visiblePage === "Impact" && (
+          <>
+            {canNotify && approved.length > 0 && (
+              <Button
+                className="self-start"
+                leadingIcon={RiMegaphoneLine}
+                onClick={() => navigate("Notices")}
+              >
+                Parent notices
+              </Button>
+            )}
+            <Impact {...props} />
+          </>
+        )}
         {visiblePage === "Notices" && <Notices w={w} date={date} run={run} />}
         <Credit f={f} s={s} />
       </PlannerFrame>

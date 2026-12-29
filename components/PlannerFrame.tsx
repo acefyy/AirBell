@@ -1,4 +1,5 @@
 "use client";
+import { cx } from "@/utils/cx";
 import { useState, type ReactNode } from "react";
 import {
   RiLayoutGridLine,
@@ -17,6 +18,8 @@ import {
   RiMenuLine,
   RiMapPinLine,
   RiTimeLine,
+  RiNotification3Line,
+  RiLogoutBoxRLine,
 } from "@remixicon/react";
 import { parseDate } from "@internationalized/date";
 import {
@@ -39,6 +42,11 @@ import {
 } from "@/components/base/segmented-control/segmented-control";
 import { day, on, today, type Workspace, type Activity } from "@/lib/model";
 import { stepCalendarDate, type CalendarView } from "@/lib/calendar";
+import { Modal, ModalBody, ModalHeader } from "@/components/base/modal/modal";
+import {
+  NotificationCenter,
+  type NotificationCenterItem,
+} from "@/components/application/notification-center/notification-center";
 const nav = [
   ["Overview", RiLayoutGridLine],
   ["Timetable", RiCalendar2Line],
@@ -62,6 +70,7 @@ type FrameProps = {
   date: string;
   page: Page;
   count: number;
+  notifications: (NotificationCenterItem & { open: () => void })[];
   calendarView: CalendarView;
   busy: boolean;
   go: (d: string) => void;
@@ -82,6 +91,7 @@ export function PlannerFrame({
   date,
   page,
   count,
+  notifications,
   calendarView,
   busy,
   go,
@@ -96,6 +106,7 @@ export function PlannerFrame({
   children,
 }: FrameProps) {
   const [menu, toggle] = useState(false);
+  const [inbox, setInbox] = useState(false);
   const [search, openSearch] = useState(false);
   const calendar = page === "Timetable";
   const dateStep = calendar ? calendarView : "day";
@@ -137,7 +148,7 @@ export function PlannerFrame({
     selected: page,
     school: w.school.name,
     role,
-    account: account || "Demo administrator",
+    account: account || w.school.name,
     demo: w.demo,
     exit,
     activateSearch: () => {
@@ -147,163 +158,217 @@ export function PlannerFrame({
   };
   const events = on(w.items, date);
   return (
-    <div className="bg-background-full min-h-dvh flex p-3 gap-6 sm:p-4 xl:gap-8">
-      <div className="sticky top-4 hidden h-[calc(100dvh-2rem)] shrink-0 lg:block print:hidden">
-        <DashboardSidebar {...sidebar} />
-      </div>
-      <Drawer
-        placement="start"
-        size="sm"
-        isOpen={menu}
-        onOpenChange={toggle}
-        aria-label="Menu"
-      >
-        <DashboardSidebar mobile onClose={() => toggle(false)} {...sidebar} />
-      </Drawer>
-      <CommandPalette
-        isOpen={search}
-        onOpenChange={openSearch}
-        placeholder="Search pages and activities"
-        onAction={(key) => {
-          const link = items.find((item) => item.label === key);
-          if (link) link.onClick();
-          else {
-            const event = events.find((a) => a.id === key);
-            if (event) edit(event);
-          }
-        }}
-      >
-        <CommandPaletteSection title="Workspace">
-          {items.map(({ label, icon }) => (
-            <CommandPaletteItem
-              key={label}
-              id={label}
-              textValue={label}
-              icon={icon}
-            >
-              {label}
-            </CommandPaletteItem>
-          ))}
-        </CommandPaletteSection>
-        {events.length > 0 && (
-          <CommandPaletteSection title={day(date).toFormat("cccc, d LLL")}>
-            {events.map((a) => (
+    <div className="bg-background-full min-h-dvh print:min-h-0">
+      {w.demo && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-separator-border bg-accent-50 px-3 py-1.5 sm:px-6 print:hidden"
+          aria-label="Demo workspace"
+          role="region"
+        >
+          <p className="min-w-0 flex-1 text-body-2-regular text-text-secondary">
+            <strong className="text-body-2-medium text-text-primary">
+              Demo mode
+            </strong>
+            {" · "}Sample school data and simulated forecasts
+          </p>
+          <Button
+            variant="ghost"
+            size="small"
+            trailingIcon={RiLogoutBoxRLine}
+            disabled={busy}
+            onClick={exit}
+          >
+            Exit demo
+          </Button>
+        </div>
+      )}
+      <div className="flex gap-4 p-3 sm:p-4 xl:gap-6">
+        <Modal size="md" isOpen={inbox} onOpenChange={setInbox} isDismissable>
+          <ModalHeader title="Notifications" />
+          <ModalBody>
+            <NotificationCenter
+              compact
+              title="Workspace alerts"
+              className="max-w-none border-0 shadow-none"
+              notifications={notifications}
+              emptyMessage="Nothing needs attention."
+              onAction={(id) => {
+                setInbox(false);
+                notifications.find((item) => item.id === id)?.open();
+              }}
+            />
+          </ModalBody>
+        </Modal>
+        <div
+          className={cx(
+            "sticky top-4 hidden shrink-0 lg:block print:hidden",
+            w.demo ? "h-[calc(100dvh-5rem)]" : "h-[calc(100dvh-2rem)]",
+          )}
+        >
+          <DashboardSidebar {...sidebar} />
+        </div>
+        <Drawer
+          placement="start"
+          size="sm"
+          isOpen={menu}
+          onOpenChange={toggle}
+          aria-label="Menu"
+        >
+          <DashboardSidebar mobile onClose={() => toggle(false)} {...sidebar} />
+        </Drawer>
+        <CommandPalette
+          isOpen={search}
+          onOpenChange={openSearch}
+          placeholder="Search pages and activities"
+          onAction={(key) => {
+            const link = items.find((item) => item.label === key);
+            if (link) link.onClick();
+            else {
+              const event = events.find((a) => a.id === key);
+              if (event) edit(event);
+            }
+          }}
+        >
+          <CommandPaletteSection title="Workspace">
+            {items.map(({ label, icon }) => (
               <CommandPaletteItem
-                key={a.id}
-                id={a.id}
-                textValue={a.name}
-                description={a.start + " · " + a.type}
-                icon={RiTimeLine}
+                key={label}
+                id={label}
+                textValue={label}
+                icon={icon}
               >
-                {a.name}
+                {label}
               </CommandPaletteItem>
             ))}
           </CommandPaletteSection>
-        )}
-      </CommandPalette>
-      <main className="workspace mx-auto min-w-0 flex-1 max-w-screen-2xl flex flex-col gap-4 sm:gap-5 lg:pe-2 xl:pe-4 pb-6">
-        <header className="flex items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="lg:hidden">
+          {events.length > 0 && (
+            <CommandPaletteSection title={day(date).toFormat("cccc, d LLL")}>
+              {events.map((a) => (
+                <CommandPaletteItem
+                  key={a.id}
+                  id={a.id}
+                  textValue={a.name}
+                  description={a.start + " · " + a.type}
+                  icon={RiTimeLine}
+                >
+                  {a.name}
+                </CommandPaletteItem>
+              ))}
+            </CommandPaletteSection>
+          )}
+        </CommandPalette>
+        <main className="workspace mx-auto min-w-0 flex-1 max-w-screen-xl flex flex-col gap-4 sm:gap-5 pb-6">
+          <header className="flex items-center justify-between gap-2 border-b border-separator-border pb-3 pt-1 print:hidden">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="lg:hidden">
+                <IconButton
+                  aria-label="Menu"
+                  icon={RiMenuLine}
+                  variant="secondary"
+                  onClick={() => toggle(true)}
+                />
+              </div>
+              <h1 className="text-title-2-medium sm:text-title-1-medium">
+                {page}
+              </h1>
+            </div>
+            <div className="flex gap-2 items-center min-w-0">
+              <span className="hidden sm:flex items-center min-w-0 gap-1 text-body-medium text-text-secondary">
+                <RiMapPinLine className="size-4 shrink-0" aria-hidden />
+                <span className="truncate">{w.school.city}</span>
+              </span>
+              <div className="relative">
+                <IconButton
+                  icon={RiNotification3Line}
+                  variant="secondary"
+                  aria-label="Notifications"
+                  title="Notifications"
+                  aria-haspopup="dialog"
+                  onClick={() => setInbox(true)}
+                />
+                {notifications.length > 0 && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute end-1 top-1 size-2 rounded-full border border-background-full bg-accent-600"
+                  />
+                )}
+              </div>
               <IconButton
-                aria-label="Menu"
-                icon={RiMenuLine}
+                icon={RiRefreshLine}
                 variant="secondary"
-                onClick={() => toggle(true)}
+                aria-label="Refresh forecast and schedule"
+                title="Refresh forecast and schedule"
+                disabled={busy}
+                onClick={refresh}
               />
             </div>
-            <h1 className="text-title-2-medium sm:text-title-1-medium">
-              {page}
-            </h1>
-          </div>
-          <div className="flex gap-2 items-center min-w-0">
-            <span className="hidden sm:flex items-center min-w-0 gap-1 text-body-medium text-text-secondary">
-              <RiMapPinLine className="size-4 shrink-0" aria-hidden />
-              <span className="truncate">{w.school.city}</span>
-            </span>
-            {w.demo && (
-              <Chip variant="subtle" color="blue">
-                <span className="hidden min-[360px]:inline">
-                  Fictional demo
-                </span>
-                <span className="min-[360px]:hidden">Demo</span>
-              </Chip>
-            )}
-            <IconButton
-              icon={RiRefreshLine}
-              variant="secondary"
-              aria-label="Refresh forecast and schedule"
-              title="Refresh forecast and schedule"
-              disabled={busy}
-              onClick={refresh}
-            />
-          </div>
-        </header>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5 items-center">
-            <IconButton
-              aria-label="Previous"
-              icon={RiArrowLeftSLine}
-              variant="secondary"
-              title={`Previous ${dateStep}`}
-              onClick={() => move(-1)}
-            />
-            <DatePicker
-              aria-label="Selected date"
-              value={parseDate(date)}
-              onChange={(d) => {
-                if (d) go(d.toString());
-              }}
-            />
-            <IconButton
-              aria-label="Next"
-              icon={RiArrowRightSLine}
-              variant="secondary"
-              title={`Next ${dateStep}`}
-              onClick={() => move(1)}
-            />
-            {date !== now && (
-              <Button variant="ghost" onClick={() => go(now)}>
-                {w.demo ? "Demo day" : "Today"}
-              </Button>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {calendar && (
-              <>
-                <SegmentedControl
-                  aria-label="Timetable view"
-                  selectedKeys={[calendarView]}
-                  onSelectionChange={(keys) => {
-                    const key = [...keys][0];
-                    if (key && Object.hasOwn(calendarViews, key))
-                      changeCalendarView(key as CalendarView);
-                  }}
-                >
-                  {Object.entries(calendarViews).map(([id, label]) => (
-                    <SegmentedControlItem key={id} id={id}>
-                      {label}
-                    </SegmentedControlItem>
-                  ))}
-                </SegmentedControl>
-                <Button
-                  variant="secondary"
-                  leadingIcon={RiUpload2Line}
-                  onClick={upload}
-                >
-                  Import CSV
+          </header>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-separator-border bg-background-secondary-default p-2 sm:p-3 print:hidden">
+            <div className="flex flex-wrap gap-1.5 items-center">
+              <IconButton
+                aria-label="Previous"
+                icon={RiArrowLeftSLine}
+                variant="secondary"
+                title={`Previous ${dateStep}`}
+                onClick={() => move(-1)}
+              />
+              <DatePicker
+                aria-label="Selected date"
+                value={parseDate(date)}
+                onChange={(d) => {
+                  if (d) go(d.toString());
+                }}
+              />
+              <IconButton
+                aria-label="Next"
+                icon={RiArrowRightSLine}
+                variant="secondary"
+                title={`Next ${dateStep}`}
+                onClick={() => move(1)}
+              />
+              {date !== now && (
+                <Button variant="ghost" onClick={() => go(now)}>
+                  {w.demo ? "Reset date" : "Today"}
                 </Button>
-              </>
-            )}
-            {(calendar || page === "Overview") && (
-              <Button leadingIcon={RiAddLine} onClick={add}>
-                Add activity
-              </Button>
-            )}
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {calendar && (
+                <>
+                  <SegmentedControl
+                    aria-label="Timetable view"
+                    selectedKeys={[calendarView]}
+                    onSelectionChange={(keys) => {
+                      const key = [...keys][0];
+                      if (key && Object.hasOwn(calendarViews, key))
+                        changeCalendarView(key as CalendarView);
+                    }}
+                  >
+                    {Object.entries(calendarViews).map(([id, label]) => (
+                      <SegmentedControlItem key={id} id={id}>
+                        {label}
+                      </SegmentedControlItem>
+                    ))}
+                  </SegmentedControl>
+                  <Button
+                    variant="secondary"
+                    leadingIcon={RiUpload2Line}
+                    onClick={upload}
+                  >
+                    Import CSV
+                  </Button>
+                </>
+              )}
+              {(calendar || page === "Overview") && (
+                <Button leadingIcon={RiAddLine} onClick={add}>
+                  Add activity
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
-        {children}
-      </main>
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

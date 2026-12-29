@@ -13,7 +13,6 @@ import {
   RiSideBarFill,
   RiLogoutBoxRLine,
   RiCloseLine,
-  RiQuestionLine,
   RiDownloadLine,
 } from "@remixicon/react";
 import { useTemplateCopy } from "@/components/foundations/template-copy/template-copy";
@@ -330,9 +329,6 @@ export function DashboardSidebar({
                   >
                     {school}
                   </p>
-                  <p className="text-caption-1-regular text-text-secondary">
-                    {demo ? "Demo school" : "School workspace"}
-                  </p>
                 </div>
               </div>
             )}
@@ -346,11 +342,6 @@ export function DashboardSidebar({
                     void install();
                   },
                 })}
-              {nav({
-                label: "Help & FAQ",
-                icon: RiQuestionLine,
-                onClick: () => window.open("/#faq", "_blank", "noopener"),
-              })}
             </nav>
           </div>
         </div>
@@ -359,31 +350,33 @@ export function DashboardSidebar({
           surfaceClassName="from-background-secondary-default"
         />
       </div>
-      <div className="p-1.5 border-t border-separator-border flex items-center gap-2 pt-3">
-        {!collapsed && (
-          <>
-            <Avatar size="sm" initials={account.slice(0, 2).toUpperCase()} />
-            <div className="min-w-0 flex-1">
-              <div
-                title={account}
-                className="text-body-medium text-text-primary truncate"
-              >
-                <bdi>{account}</bdi>
+      {!demo && (
+        <div className="p-1.5 border-t border-separator-border flex items-center gap-2 pt-3">
+          {!collapsed && (
+            <>
+              <Avatar size="sm" initials={account.slice(0, 2).toUpperCase()} />
+              <div className="min-w-0 flex-1">
+                <div
+                  title={account}
+                  className="text-body-medium text-text-primary truncate"
+                >
+                  <bdi>{account}</bdi>
+                </div>
+                <div className="text-caption-1-regular text-text-secondary">
+                  {role === "admin" ? "Administrator" : "Teacher"}
+                </div>
               </div>
-              <div className="text-caption-1-regular text-text-secondary">
-                {role === "admin" ? "Administrator" : "Teacher"}
-              </div>
-            </div>
-          </>
-        )}
-        <IconButton
-          variant="ghost"
-          icon={RiLogoutBoxRLine}
-          title={demo ? "Exit demo" : "Sign out"}
-          aria-label={demo ? "Exit demo" : "Sign out"}
-          onClick={exit}
-        />
-      </div>
+            </>
+          )}
+          <IconButton
+            variant="ghost"
+            icon={RiLogoutBoxRLine}
+            title="Sign out"
+            aria-label="Sign out"
+            onClick={exit}
+          />
+        </div>
+      )}
     </aside>
   );
 }

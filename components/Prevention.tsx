@@ -60,7 +60,6 @@ export function Prevention({
     <>
       <div className="panel">
         <div>
-          <h2>Respiratory prevention</h2>
           <p>
             Plan around pollution triggers, prepare staff and record school-wide
             follow-up.
