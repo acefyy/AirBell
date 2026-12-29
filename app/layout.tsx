@@ -3,7 +3,10 @@ import "./globals.css";
 import "./flight.css";
 import { AppInstall } from "@/components/AppInstall";
 import { PageFlight } from "@/components/PageFlight";
-export const metadata = {
+import type { Metadata } from "next";
+import { preview } from "@/lib/site";
+export const metadata: Metadata = {
+  robots: preview ? { index: false, follow: false } : undefined,
   title: "AirBell · School air quality planner",
   description:
     "Plan outdoor school activities around hourly air quality forecasts.",

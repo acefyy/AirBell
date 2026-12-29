@@ -916,111 +916,57 @@
   }
 }
 
-.scenarioSection {
-  padding-block: clamp(48px, 7vw, 100px);
+.publicWorkflow {
+  padding-block: 0 clamp(28px, 5vw, 64px);
 }
-.scenarioIntro {
+.publicWorkflow h2 {
+  max-width: 650px;
+  margin-bottom: 26px;
+}
+.publicWorkflowGrid {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  align-items: end;
-  gap: 24px;
-  margin-bottom: 32px;
-}
-.scenarioIntro p {
-  max-width: 440px;
-  color: #475569;
-}
-.scenarioGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 16px;
 }
-.scenarioCard {
+.publicWorkflowGrid article {
   display: flex;
   flex-direction: column;
-  align-items: start;
-  gap: 14px;
-  min-width: 0;
+  align-items: flex-start;
+  gap: 12px;
+  padding: clamp(20px, 4vw, 42px);
   border: 1px solid #dce5ed;
-  border-radius: 20px;
-  padding: clamp(18px, 2.2vw, 28px);
-  background: #fff;
+  border-radius: 24px;
+  background: #f5faff;
 }
-.scenarioCard:hover {
-  border-color: #96b8de;
-}
-.scenarioCard > small {
-  color: #475569;
-  font-size: 12px;
-}
-.scenarioCard h3 {
-  font-size: 22px;
-  letter-spacing: -0.035em;
-}
-.scenarioCard p {
-  font-size: 14px;
-  line-height: 1.65;
-}
-.scenarioMetric {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
+.publicWorkflowGrid article > svg {
+  box-sizing: content-box;
+  width: 22px;
+  height: 22px;
+  padding: 11px;
   border-radius: 12px;
-  padding: 14px;
-  background: #eff6ff;
-  color: #17385e;
+  color: var(--blue);
+  background: #e5effb;
 }
-.scenarioMetric span,
-.scenarioPrecautions span {
-  font-size: 12px;
-  line-height: 1.5;
+.publicWorkflowGrid h3 {
+  color: var(--navy);
+  font-size: clamp(18px, 2vw, 23px);
 }
-.scenarioMetric strong {
-  display: flex;
-  align-items: baseline;
+.publicWorkflowGrid p {
+  max-width: 44ch;
+  margin-bottom: 8px;
+}
+.publicWorkflowGrid a {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  font-size: 30px;
-  line-height: 1.1;
-  letter-spacing: -0.04em;
-}
-.scenarioMetric strong svg {
-  width: 18px;
-  height: 18px;
-  align-self: center;
-}
-.scenarioMetric strong small {
-  font-size: 12px;
-}
-.scenarioPrecautions {
-  display: grid;
-  gap: 6px;
-  width: 100%;
-}
-.scenarioPrecautions div {
-  display: grid;
-  gap: 2px;
-  padding-block: 6px;
-  border-bottom: 1px solid #e5eaf0;
-}
-.scenarioPrecautions b {
-  font-size: 13px;
-}
-.scenarioCard .pill {
-  margin-top: auto;
-  width: 100%;
-  justify-content: space-between;
   min-height: 44px;
+  margin-top: auto;
+  color: var(--deep);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
-.scenarioFootnote {
-  font-size: 12px;
-  margin-top: 14px;
-}
-@media (max-width: 850px) {
-  .scenarioGrid {
-    grid-template-columns: 1fr;
-  }
-  .scenarioIntro {
-    grid-template-columns: 1fr;
-  }
+.publicWorkflowGrid a svg {
+  flex: none;
+  width: 16px;
 }

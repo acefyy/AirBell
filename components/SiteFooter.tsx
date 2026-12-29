@@ -52,7 +52,7 @@ export function SiteFooter() {
             <h2>Explore</h2>
             <a href="#preview">Timetable preview</a>
             <a href="#how">How it works</a>
-            <a href="#scenarios">Demo scenarios</a>
+            <FlightLink href="/notice/sample">Sample family notice</FlightLink>
             <a href="#faq">FAQ</a>
           </nav>
           <nav aria-label="For schools">
@@ -73,6 +73,11 @@ export function SiteFooter() {
         </div>
         <div className="footerBase">
           <small>© {new Date().getFullYear()} AirBell</small>
+          <nav className="footerPolicies" aria-label="Policies and support">
+            <FlightLink href="/privacy">Privacy</FlightLink>
+            <FlightLink href="/terms">Terms</FlightLink>
+            <FlightLink href="/support">Support</FlightLink>
+          </nav>
           <a href="#top">
             Back to top{" "}
             <span>

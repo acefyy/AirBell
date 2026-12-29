@@ -227,3 +227,14 @@
     gap: 8px;
   }
 }
+
+.footerBase .footerPolicies {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 8px 20px;
+}
+.footerBase .footerPolicies a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}

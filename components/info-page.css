@@ -1,0 +1,61 @@
+.infoPage {
+  min-height: 100svh;
+  color: #102c46;
+  background: linear-gradient(#edf6ff, #fff 430px);
+  padding-inline: clamp(18px, 5vw, 64px);
+}
+.infoPage > :is(header, main, footer) {
+  max-width: 740px;
+  margin-inline: auto;
+}
+.infoPage > header,
+.infoPage > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 22px;
+}
+.infoPage > main {
+  padding-block: clamp(32px, 6vw, 76px) 52px;
+}
+.infoPage h1 {
+  font-size: clamp(40px, 7vw, 68px);
+  font-weight: 750;
+  letter-spacing: -0.06em;
+}
+.infoPage .infoIntro {
+  margin-top: 16px;
+  font-size: 18px;
+  max-width: 60ch;
+}
+.infoPage main section {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid #dae6f3;
+  margin-top: 25px;
+  padding-top: 21px;
+  overflow-wrap: anywhere;
+}
+.infoPage main p {
+  line-height: 1.65;
+}
+.infoPage a:not(.brand) {
+  color: #1d4ed8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.infoPage .infoBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.infoPage .infoBack svg {
+  width: 16px;
+  height: 16px;
+}
+.infoPage > footer {
+  border-top: 1px solid #dae6f3;
+  justify-content: flex-start;
+}

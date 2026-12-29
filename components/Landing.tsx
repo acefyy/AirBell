@@ -21,7 +21,7 @@ import {
   MapPin,
 } from "lucide-react";
 import type { LandingExample } from "@/lib/landing-example";
-import { Glide, PromptArrow, SchoolBell } from "./Paper";
+import { Glide, PromptArrow } from "./Paper";
 import { tone } from "@/lib/aqi-tone";
 
 function useOnView() {
@@ -379,13 +379,17 @@ export function Walkthrough({ example }: { example: LandingExample }) {
   }
   return (
     <section className="workflow wrapWidth" id="how" aria-labelledby="howTitle">
-      <div>
+      <header className="workflowIntro">
         <span className="kicker">How it works</span>
         <h2 id="howTitle">
-          From forecast to
-          <br />
-          <em>first bell.</em><SchoolBell key={stage}/>
+          A clearer plan <em>for the school day.</em>
         </h2>
+        <p>
+          Review the hours that matter, make a change, and share the updated
+          plan.
+        </p>
+      </header>
+      <div className="workflowSteps">
         <div className="stepList">
           {steps.map(({ title, body }, i) => (
             <div key={title} className={stage === i ? "current" : ""}>
@@ -394,9 +398,9 @@ export function Walkthrough({ example }: { example: LandingExample }) {
                 aria-controls="stage"
                 onClick={() => select(i)}
               >
-                <span>0{i + 1}</span>
+                <span aria-hidden>{i + 1}</span>
                 {title}
-                <ArrowRight />
+                <ArrowRight aria-hidden />
               </button>
               <div className="stepCopy" aria-hidden={stage !== i}>
                 <div>
@@ -443,7 +447,10 @@ export function Walkthrough({ example }: { example: LandingExample }) {
         }}
       >
         <div className="stageHeader">
-          Fictional school day <span>0{stage + 1} / 03</span>
+          <span>Fictional school day</span>{" "}
+          <span>
+            {stage + 1} of {steps.length}
+          </span>
         </div>
         <div className="stageView" key={stage}>
           {stage === 0 ? (

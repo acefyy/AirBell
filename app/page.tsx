@@ -1,6 +1,6 @@
 import { FlightLink } from "@/components/PageFlight";
 import Image from "next/image";
-import { ArrowRight, Play, Plus } from "lucide-react";
+import { ArrowRight, Play, Plus, ShieldCheck, Languages } from "lucide-react";
 import { Glide, Underline, Conversations } from "@/components/Paper";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Brand } from "@/components/Brand";
@@ -10,13 +10,19 @@ import {
   Walkthrough,
   ReturnFlight,
 } from "@/components/Landing";
-import { demoScenarios, landingExample } from "@/lib/landing-example";
+import { landingExample } from "@/lib/landing-example";
 import "@fontsource-variable/manrope";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "@fontsource-variable/caveat";
 import "./landing.css";
 import "./paper.css";
 import "./footer.css";
+import { publicMetadata } from "@/lib/site";
+export const metadata = publicMetadata(
+  "/",
+  "AirBell · Air quality planning for schools",
+  "Plan school activities around hourly air quality forecasts. Review schedule changes, manage respiratory precautions and share updates with families.",
+);
 
 const questions = [
   [
@@ -52,33 +58,16 @@ const questions = [
     </>,
   ],
   [
+    "How does AirBell support respiratory prevention?",
+    "Staff can set a more conservative AQI review threshold for activities that need extra precautions. The Prevention workspace tracks preparation and follow-up when staff receive a report of breathing symptoms.",
+  ],
+  [
     "Do families need an account?",
     "No. Families can open a published notice in a browser, print it or save a PDF. Anyone with the link can read it, so check the text for personal details before sharing.",
   ],
 ] as const;
 export default function Home() {
   const example = landingExample();
-  const scenarios = demoScenarios();
-  const scenarioCopy = {
-    standard: {
-      title: "A school day",
-      description:
-        "Review assemblies, recess and PE together. Keep the timetable working as conditions change.",
-      action: "Standard demo",
-    },
-    respiratory: {
-      title: "Respiratory prevention",
-      description:
-        "Compare two outdoor activities under the same forecast, apply extra respiratory precautions and share a family notice.",
-      action: "Respiratory prevention",
-    },
-    "no-indoor": {
-      title: "No indoor rooms",
-      description:
-        "Explore a school with limited space. Review possible time changes and activities that still need a decision.",
-      action: "No indoor rooms",
-    },
-  };
   return (
     <div className="landing" id="top">
       <main>
@@ -126,76 +115,42 @@ export default function Home() {
           </div>
           <SampleDay rows={example.rows} limit={example.limit} />
         </section>
-        <Walkthrough example={example} />
+        <div className="workflowBand">
+          <Walkthrough example={example} />
+        </div>
         <section
-          className="scenarioSection wrapWidth"
-          id="scenarios"
-          aria-labelledby="scenario-title"
+          className="publicWorkflow wrapWidth"
+          aria-labelledby="public-workflow-title"
         >
-          <div className="scenarioIntro">
-            <div>
-              <span className="kicker">Explore the demo</span>
-              <h2 id="scenario-title">
-                Every school day
-                <br />
-                <em>is different.</em>
-              </h2>
-            </div>
-            <p>
-              Choose a fictional school scenario and see how AirBell helps staff
-              protect playtime, review uncertainty and communicate changes to
-              families.
-            </p>
+          <h2 id="public-workflow-title">
+            From staff decisions <em>to family updates.</em>
+          </h2>
+          <div className="publicWorkflowGrid">
+            <article>
+              <ShieldCheck aria-hidden />
+              <h3>Prepare for outdoor activities</h3>
+              <p>
+                Review activities against the school’s AQI policy, brief
+                supervising staff and record follow-up when breathing symptoms
+                are reported.
+              </p>
+              <FlightLink href="/planner?demo=respiratory">
+                Try respiratory prevention <ArrowRight aria-hidden />
+              </FlightLink>
+            </article>
+            <article>
+              <Languages aria-hidden />
+              <h3>Share a clear change of plan</h3>
+              <p>
+                Families can see updated times, check the forecast behind the
+                decision and read the notice in English, Spanish, French, Arabic
+                or Urdu when those versions are published.
+              </p>
+              <FlightLink href="/notice/sample">
+                Read a sample family notice <ArrowRight aria-hidden />
+              </FlightLink>
+            </article>
           </div>
-          <div className="scenarioGrid">
-            {scenarios.map(({ scenario, before, after, preserved, clubs }) => {
-              const info = scenarioCopy[scenario];
-              return (
-                <article className="scenarioCard" key={scenario}>
-                  <small>Fictional forecast</small>
-                  <h3>{info.title}</h3>
-                  <p>{info.description}</p>
-                  <div className="scenarioMetric">
-                    <span>Modeled minutes at or above review threshold</span>
-                    <strong>
-                      {before} <ArrowRight aria-hidden /> {after}
-                      <small> min</small>
-                    </strong>
-                    <span>
-                      {preserved} activity minutes retained in proposed moves
-                    </span>
-                  </div>
-                  {clubs.length > 0 && (
-                    <div className="scenarioPrecautions">
-                      {clubs.map((club) => (
-                        <div key={club.name}>
-                          <b>{club.name}</b>
-                          <span>
-                            {club.peak} AQI · Review from {club.threshold}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <FlightLink
-                    className="pill light"
-                    href={
-                      scenario === "standard"
-                        ? "/planner?demo"
-                        : "/planner?demo=" + scenario
-                    }
-                    aria-label={info.action}
-                  >
-                    Open scenario <ArrowRight />
-                  </FlightLink>
-                </article>
-              );
-            })}
-          </div>
-          <p className="scenarioFootnote">
-            Proposed schedules use the same simulated forecast and example
-            school policies. These totals describe scheduled activity time.
-          </p>
         </section>
         <section
           className="answers wrapWidth"
@@ -233,11 +188,6 @@ export default function Home() {
             <FlightLink className="pill dark" href="/planner?demo">
               Open the demo <ArrowRight />
             </FlightLink>
-            <nav className="closingScenarios" aria-label="Demo scenarios">
-              <a href="#scenarios">
-                Explore all scenarios <ArrowRight aria-hidden />
-              </a>
-            </nav>
           </div>
         </section>
       </main>

@@ -33,6 +33,14 @@ async function snap(name, width = 1440) {
   );
 }
 try {
+  for (const [path, heading] of [
+    ["/privacy", "Privacy policy"],
+    ["/terms", "Terms of use"],
+    ["/support", "Support"],
+  ]) {
+    assert.equal((await p.goto(base + path)).status(), 200);
+    await p.getByRole("heading", { name: heading, exact: true }).waitFor();
+  }
   const initial = await p.goto(base);
   assert.match(await initial.text(), /data-phase="launching"/);
   const flight = p.locator(".pageFlight");
@@ -102,6 +110,9 @@ try {
     "#preview",
     "#how",
     "#faq",
+    "/privacy",
+    "/terms",
+    "/support",
     "/planner?signup",
     "/planner?signin",
     "/planner?demo",
@@ -492,7 +503,7 @@ try {
   await see("Dec 29, 2026");
   await see("Garden science");
   await p.goto(base);
-  await p.getByRole("link", { name: "No indoor rooms" }).click();
+  await p.goto(base + "/planner?demo=no-indoor");
   await p
     .getByRole("heading", { name: "No indoor rooms", exact: true })
     .waitFor();
@@ -501,7 +512,7 @@ try {
   await dialog.getByText("30 min", { exact: true }).waitFor();
 
   await p.goto(base);
-  await p.getByRole("link", { name: "Respiratory prevention" }).click();
+  await p.getByRole("link", { name: "Try respiratory prevention" }).click();
   await p
     .getByRole("heading", { name: "Respiratory prevention", exact: true })
     .waitFor();

@@ -968,27 +968,101 @@ button.outcome.settled:hover svg {
   }
 }
 
-.closingScenarios {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 18px;
-  margin-top: 12px;
+/* Bring the illustrated grounds into the same surface as the walkthrough. */
+.landscape {
+  mask-image: linear-gradient(#000 77%, transparent 100%);
 }
-.closingScenarios a {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  color: var(--navy);
-  font-size: 14px;
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.workflowBand {
+  background: linear-gradient(
+    180deg,
+    white 0%,
+    #eff7ff 41%,
+    #f6faff 78%,
+    white 100%
+  );
 }
-.closingScenarios a:hover {
+.landing .workflow {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: clamp(22px, 4vw, 62px);
+  padding-block: clamp(48px, 7vw, 108px) clamp(65px, 8vw, 128px);
+}
+.workflowIntro {
+  grid-column: 1 / -1;
+  max-width: 720px;
+}
+.workflowIntro h2 {
+  text-wrap: balance;
+}
+.landing .skip:not(:focus) {
+  clip-path: inset(50%);
+}
+.workflowIntro p {
+  margin-top: 15px;
+  max-width: 49ch;
+}
+.workflowSteps {
+  align-self: center;
+  position: relative;
+}
+.workflow .stepList {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.workflow .stepList > div {
+  border: 1px solid #dae6f3;
+  border-radius: 16px;
+  background: #ffffffbd;
+}
+.workflow .stepList > .current {
+  border-color: #a9c8ee;
+  background: white;
+  box-shadow: 0 7px 24px #193e6410;
+}
+.workflow .stepList button {
+  min-height: 64px;
+  padding: 10px 14px;
+  gap: 12px;
+}
+.workflow .stepList button span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #24527a;
+  background: #eef5fc;
+}
+.workflow .stepList .current button span {
+  background: #e1edff;
   color: var(--accent);
 }
-.closingScenarios svg {
-  width: 14px;
+.workflow .stepList p {
+  margin: 0 16px 17px 58px;
+  font-size: 14px;
+}
+.workflow .stage {
+  background: #e9f2ff;
+  border: 1px solid #cbddf0;
+  box-shadow: 0 18px 44px #12395d12;
+}
+.workflow .stageHeader {
+  color: #436484;
+}
+.landing .publicWorkflow {
+  padding-block: clamp(35px, 6vw, 84px);
+}
+.landing .answers {
+  padding-top: clamp(52px, 7vw, 96px);
+  border-top: 1px solid #e5eef6;
+}
+@media (max-width: 880px) {
+  .landing .workflow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workflow .stage {
+    width: 100%;
+  }
 }
