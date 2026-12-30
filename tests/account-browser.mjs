@@ -9,8 +9,11 @@ const baseURL = process.env.TEST_URL || "http://localhost:3000";
 const p = await browser.newPage({
   baseURL,
   viewport: { width: 390, height: 844 },
+  timezoneId: "Asia/Karachi",
+  geolocation: { latitude: 31.52, longitude: 74.36 },
 });
 p.setDefaultTimeout(10000);
+p.setDefaultNavigationTimeout(60000);
 const click = (name) => p.getByRole("button", { name, exact: true }).click();
 // Local browser and API tests use the same rate-limited loopback address.
 async function submit(name) {
@@ -88,11 +91,84 @@ try {
   await fill("Password", next);
   await submit("Sign in");
   await see("Set up your school");
+  await p.getByText("Joining as a teacher?", { exact: true }).click();
+  await p.getByRole("button", { name: "Copy account ID" }).waitFor();
+  await p.getByText("Joining as a teacher?", { exact: true }).click();
+  await p.context().grantPermissions(["geolocation"]);
+  await click("Use my location");
+  await p
+    .getByText("Coordinates and timezone filled from this device.", {
+      exact: false,
+    })
+    .waitFor();
+  assert.equal(
+    await p.getByLabel("Latitude", { exact: true }).inputValue(),
+    "31.52",
+  );
+  assert.equal(
+    await p.getByLabel("Longitude", { exact: true }).inputValue(),
+    "74.36",
+  );
+  assert.equal(
+    await p.getByLabel("Timezone (IANA)", { exact: true }).inputValue(),
+    "Asia/Karachi",
+  );
+  await p.route("**/api/places?*", (route) =>
+    route.fulfill({
+      json: [
+        {
+          name: "Lahore",
+          admin1: "Punjab",
+          country: "Pakistan",
+          latitude: 31.55,
+          longitude: 74.34,
+          timezone: "Asia/Karachi",
+        },
+      ],
+    }),
+  );
+  await fill("School name", "Willow Grove Test School");
+  await fill("Town or city", "Lahore");
+  await click("Find location");
+  await p.getByRole("button", { name: /Matching locations/ }).click();
+  await p.getByRole("option", { name: "Lahore, Punjab, Pakistan" }).click();
+  assert.equal(
+    await p.getByLabel("Latitude", { exact: true }).inputValue(),
+    "31.55",
+  );
+  await p.getByRole("row", { name: "Sat" }).click();
+  await fill("Indoor spaces (optional)", "Gym");
+  await fill("Gym capacity", "30");
+  await click("Gym unavailable on");
+  const calendar = p.getByRole("dialog", { name: "Gym unavailable on" });
+  await calendar.getByRole("gridcell").filter({ hasText: /^15$/ }).click();
+  await click("Apply");
+  await p
+    .getByRole("button", { name: "Clear unavailable date for Gym" })
+    .waitFor();
+  const saving = p.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workspace") &&
+      r.request().postDataJSON()?.op === "profile",
+  );
+  await click("Create school");
+  const created = await saving;
+  assert.equal(created.ok(), true);
+  const { w } = await created.json();
+  assert.equal(w.school.name, "Willow Grove Test School");
+  assert.equal(w.school.city, "Lahore");
+  assert.ok(w.school.days.includes(6));
+  assert.equal(w.school.roomLimits[0].capacity, 30);
+  assert.match(w.school.roomLimits[0].unavailable, /-15$/);
   console.log(
-    "Mobile signup, verification, resend, sign-in and recovery passed",
+    "Mobile signup, verification, sign-in, recovery, and school setup passed",
   );
 } catch (e) {
-  console.log((await p.locator("body").innerText()).slice(0, 320));
+  const body = await p
+    .locator("body")
+    .innerText({ timeout: 1000 })
+    .catch(() => "");
+  if (body) console.log(body.slice(0, 320));
   throw e;
 } finally {
   await browser.close();

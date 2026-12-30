@@ -8,6 +8,9 @@ import {
   RiCheckboxCircleLine,
   RiMegaphoneLine,
   RiBarChartBoxLine,
+  RiFileCopyLine,
+  RiGroupLine,
+  RiRefreshLine,
 } from "@remixicon/react";
 import { Results } from "@/components/Results";
 import { DailyBrief } from "@/components/DailyBrief";
@@ -239,33 +242,74 @@ function Planner({
   const { w, f, role, teachers } = data;
   if (!w)
     return (
-      <main className="center">
-        <Brand />
-        {alert}
-        <h2>Set up your school</h2>
-        <p>
-          Joining as a teacher? Give your administrator this account ID, then
-          refresh.
-        </p>
-        <div className="row wrap">
-          <code className="break-all">{data.account}</code>
-          <Button
-            size="small"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(data.account);
-                setCopiedAccount(true);
-              } catch {
-                prompt("Copy your account ID", data.account);
-              }
-            }}
-          >
-            {copiedAccount ? "Copied" : "Copy account ID"}
-          </Button>
+      <main className="min-h-svh bg-background-full text-text-primary">
+        <header className="border-b border-separator-border bg-background-primary-default">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-8">
+            <Brand />
+            <Button variant="ghost" disabled={busy} onClick={exit}>
+              Sign out
+            </Button>
+          </div>
+        </header>
+        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-8 sm:py-12 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+          <div className="flex min-w-0 flex-col gap-2 lg:col-span-2">
+            <h1 className="text-title-1-medium">Set up your school</h1>
+            <p className="text-body-regular text-text-secondary">
+              Choose where AirBell should check air quality and set your school
+              hours.
+            </p>
+          </div>
+          <details className="group rounded-3xl border border-border-button-default bg-background-primary-default p-4 sm:p-5 lg:col-start-2 lg:row-start-2">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md text-body-medium focus-visible:ring-2 focus-visible:ring-border-focus-ring [&::-webkit-details-marker]:hidden">
+              <RiGroupLine
+                aria-hidden
+                className="size-5 shrink-0 text-foreground-icon-secondary"
+              />
+              <span className="flex-1">Joining as a teacher?</span>
+              <span aria-hidden className="group-open:hidden">
+                +
+              </span>
+              <span aria-hidden className="hidden group-open:inline">
+                −
+              </span>
+            </summary>
+            <div className="mt-4 flex flex-col gap-3">
+              <p className="text-body-2-regular text-text-secondary">
+                Share your account ID with your school administrator. Refresh
+                membership after they grant access.
+              </p>
+              <code className="wrap-anywhere rounded-lg bg-background-secondary-default p-2 text-caption-1-regular">
+                {data.account}
+              </code>
+              <Button
+                size="small"
+                leadingIcon={RiFileCopyLine}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(data.account);
+                    setCopiedAccount(true);
+                  } catch {
+                    prompt("Copy your account ID", data.account);
+                  }
+                }}
+              >
+                {copiedAccount ? "Copied" : "Copy account ID"}
+              </Button>
+              <Button
+                size="small"
+                variant="ghost"
+                leadingIcon={RiRefreshLine}
+                disabled={busy}
+                onClick={() => void run({ op: "read" })}
+              >
+                Refresh membership
+              </Button>
+            </div>
+          </details>
+          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+            <Settings run={run} setup={{ busy, error }} />
+          </div>
         </div>
-        <Button onClick={() => run({ op: "read" })}>Refresh membership</Button>
-        <Settings run={run} />
-        <Button onClick={exit}>Sign out</Button>
       </main>
     );
   const s = w.school;

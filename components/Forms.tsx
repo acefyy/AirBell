@@ -1,21 +1,24 @@
 "use client";
 import { ButtonLink } from "@/components/base/buttons/button";
-
+import { parseDate } from "@internationalized/date";
+import { DatePicker } from "@/components/base/date-picker/date-picker";
 import { Select, SelectItem } from "@/components/base/select/select";
+import { Tag, TagGroup } from "@/components/base/tag-group/tag-group";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { FileUpload } from "@/components/base/file-upload/file-upload";
 import { useId, useState } from "react";
 import {
   RiCalendarScheduleLine,
+  RiCrosshair2Line,
   RiGroupLine,
   RiMapPinLine,
+  RiSearchLine,
   RiWindyLine,
 } from "@remixicon/react";
 import {
   SettingsModal,
   type SettingsSection,
 } from "@/components/application/settings/settings-modal";
-import { cx } from "@/utils/cx";
 import { Button, Field, Modal } from "./ui";
 import {
   types,
@@ -311,16 +314,31 @@ const fieldSection = {
   restriction: "air-quality",
 } satisfies Record<keyof School, SchoolSection>;
 
+const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const setupSectionClass =
+  "flex min-w-0 flex-col gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-4 sm:p-6";
+const schoolExamples: Partial<Record<keyof School, string>> = {
+  name: "e.g. Willow Grove School",
+  city: "e.g. Lahore",
+  lat: "e.g. 31.5204",
+  lon: "e.g. 74.3587",
+  zone: "e.g. Asia/Karachi",
+  rooms: "e.g. Gym, Library",
+  restriction: "e.g. Outdoor sports suspended",
+};
+
 export function Settings({
   w,
   run,
   teachers = [],
   dialog,
+  setup,
 }: {
   w?: Workspace;
   run: Run;
   teachers?: { name: string; id: string }[];
   dialog?: { open: boolean; close: () => void; busy: boolean; error: string };
+  setup?: { busy: boolean; error: string };
 }) {
   const formId = useId();
   const [section, selectSection] = useState<SchoolSection>("school"),
@@ -330,16 +348,84 @@ export function Settings({
       w?.school ?? { ...school, city: "", lat: NaN, lon: NaN, zone: "" },
     ),
     [places, results] = useState<Place[]>(),
+    [selectedPlace, setSelectedPlace] = useState<string | null>(null),
     [locationSearch, setLocationSearch] = useState<
-      "idle" | "searching" | "error"
+      "idle" | "searching" | "locating"
     >("idle"),
+    [locationMessage, setLocationMessage] = useState(""),
     [teacher, change] = useState("");
   const show = (id: SchoolSection) => !dialog || section === id;
-  const set = (value: School) => {
+  const busy = dialog?.busy || setup?.busy;
+  const locationBusy = locationSearch !== "idle";
+  const set = (value: React.SetStateAction<School>) => {
     setSaved("");
     setValidation("");
     setSchool(value);
   };
+  async function findLocation() {
+    const city = s.city.trim();
+    if (!city || locationBusy) return;
+    setLocationSearch("searching");
+    setLocationMessage("");
+    setSelectedPlace(null);
+    results(undefined);
+    try {
+      const response = await fetch(
+        "/api/places?q=" + encodeURIComponent(city),
+        {
+          signal: AbortSignal.timeout(8000),
+        },
+      );
+      if (!response.ok) throw Error("Location search failed");
+      const matches: Place[] = await response.json();
+      results(matches);
+      if (!matches.length)
+        setLocationMessage(
+          "No matches found. Try another spelling or enter the coordinates below.",
+        );
+    } catch {
+      setLocationMessage(
+        "Location search is unavailable. Try again or enter the coordinates below.",
+      );
+    } finally {
+      setLocationSearch("idle");
+    }
+  }
+  function useDeviceLocation() {
+    if (locationBusy) return;
+    if (!navigator.geolocation) {
+      setLocationMessage(
+        "Device location is unavailable. Search for your town or enter the coordinates below.",
+      );
+      return;
+    }
+    setLocationSearch("locating");
+    setLocationMessage("");
+    setSelectedPlace(null);
+    results(undefined);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        set((current) => ({
+          ...current,
+          lat: Number(coords.latitude.toFixed(5)),
+          lon: Number(coords.longitude.toFixed(5)),
+          zone:
+            Intl.DateTimeFormat().resolvedOptions().timeZone || current.zone,
+        }));
+        setLocationMessage(
+          "Coordinates and timezone filled from this device. Confirm the town or city and timezone for your school.",
+        );
+        setLocationSearch("idle");
+      },
+      () => {
+        setLocationMessage(
+          "Could not get your device location. Check your browser permissions, search for your town, or enter the coordinates below.",
+        );
+        setLocationSearch("idle");
+      },
+      { timeout: 8000 },
+    );
+  }
   const report = async (args: Record<string, unknown>, message: string) => {
     setSaved("");
     if (await run(args)) setSaved(message);
@@ -374,14 +460,41 @@ export function Settings({
     <Field
       label={label}
       type={type}
-      step={type === "number" ? "any" : undefined}
+      step={k === "limit" ? 1 : type === "number" ? "any" : undefined}
+      min={
+        k === "lat" ? -90 : k === "lon" ? -180 : k === "limit" ? 51 : undefined
+      }
+      max={
+        k === "lat" ? 90 : k === "lon" ? 180 : k === "limit" ? 101 : undefined
+      }
+      placeholder={schoolExamples[k]}
+      maxLength={
+        k === "rooms" || k === "restriction"
+          ? 300
+          : type === "text"
+            ? 100
+            : undefined
+      }
       required={required}
       value={typeof s[k] === "number" && !Number.isFinite(s[k]) ? "" : s[k]}
-      disabled={k === "city" && locationSearch === "searching"}
+      disabled={
+        busy || (locationBusy && ["city", "lat", "lon", "zone"].includes(k))
+      }
+      onKeyDown={
+        k === "city"
+          ? (e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void findLocation();
+              }
+            }
+          : undefined
+      }
       onChange={(e) => {
         if (k === "city") {
           results(undefined);
-          setLocationSearch("idle");
+          setSelectedPlace(null);
+          setLocationMessage("");
         }
         set({
           ...s,
@@ -393,12 +506,12 @@ export function Settings({
   const content = (
     <>
       {dialog?.error && (
-        <p className="error mb-3" role="alert">
+        <p className="error" role="alert">
           {dialog.error}
         </p>
       )}
-      {validation && (
-        <p className="error mb-3" role="alert">
+      {dialog && validation && (
+        <p className="error" role="alert">
           {validation}
         </p>
       )}
@@ -413,12 +526,10 @@ export function Settings({
       {section !== "teachers" && (
         <form
           id={formId}
+          className={setup ? "gap-4" : undefined}
           onSubmit={(e) => {
             e.preventDefault();
-            if (!dialog) {
-              void run({ op: "profile", school: s });
-              return;
-            }
+            if (busy || locationBusy) return;
             const checked = profile.safeParse({
               ...s,
               roomLimits: s.roomLimits?.filter((rule) =>
@@ -431,217 +542,309 @@ export function Settings({
               const target = Object.hasOwn(fieldSection, key ?? "")
                 ? fieldSection[key as keyof School]
                 : section;
-              selectSection(target);
+              if (dialog) selectSection(target);
               setSaved("");
               setValidation(issue.message);
               return;
             }
             setValidation("");
-            void report(
-              { op: "profile", school: checked.data },
-              "Settings saved.",
-            );
+            const args = { op: "profile", school: checked.data };
+            if (dialog) void report(args, "Settings saved.");
+            else void run(args);
           }}
         >
           {show("school") && (
-            <>
+            <section
+              className={setup ? setupSectionClass : "flex flex-col gap-4"}
+            >
+              {setup && (
+                <h2 className="text-title-3-semibold">School and location</h2>
+              )}
               {field("name", "School name")}
-              <div
-                className={cx(
-                  "row bottom",
-                  dialog && "max-sm:flex-col max-sm:items-stretch",
-                )}
-              >
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                 {field("city", "Town or city")}
-                <Button
-                  disabled={!s.city.trim() || locationSearch === "searching"}
-                  onClick={async () => {
-                    setLocationSearch("searching");
-                    results(undefined);
-                    try {
-                      const response = await fetch(
-                        "/api/places?q=" + encodeURIComponent(s.city.trim()),
-                        { signal: AbortSignal.timeout(8000) },
-                      );
-                      if (!response.ok) throw Error("Location search failed");
-                      results(await response.json());
-                      setLocationSearch("idle");
-                    } catch {
-                      setLocationSearch("error");
-                    }
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    leadingIcon={RiSearchLine}
+                    disabled={busy || !s.city.trim() || locationBusy}
+                    onClick={() => void findLocation()}
+                  >
+                    {locationSearch === "searching"
+                      ? "Searching…"
+                      : "Find location"}
+                  </Button>
+                  <Button
+                    leadingIcon={RiCrosshair2Line}
+                    disabled={busy || locationBusy}
+                    onClick={useDeviceLocation}
+                  >
+                    {locationSearch === "locating"
+                      ? "Locating…"
+                      : "Use my location"}
+                  </Button>
+                </div>
+              </div>
+              {places && places.length > 0 && (
+                <Select
+                  label="Matching locations"
+                  placeholder="Choose your school’s town or city"
+                  className="w-full"
+                  selectedKey={selectedPlace}
+                  isDisabled={busy}
+                  onSelectionChange={(key) => {
+                    if (key === null) return;
+                    const p = places[Number(key)];
+                    if (!p) return;
+                    setSelectedPlace(String(key));
+                    set({
+                      ...s,
+                      city: p.name,
+                      zone: p.timezone,
+                      lat: p.latitude,
+                      lon: p.longitude,
+                    });
+                    setLocationMessage(
+                      "Coordinates and timezone filled from the selected location.",
+                    );
                   }}
                 >
-                  {locationSearch === "searching"
-                    ? "Searching..."
-                    : "Find location"}
-                </Button>
-              </div>
-              {locationSearch === "error" && (
-                <p className="error" role="status">
-                  Location search is unavailable. Try again or enter the
-                  coordinates and timezone manually.
-                </p>
-              )}
-              {places &&
-                (!places.length ? (
-                  <small>
-                    No matches available. Enter coordinates and timezone below.
-                  </small>
-                ) : (
-                  places.map((p) => (
-                    <Button
-                      key={p.latitude + "," + p.longitude}
-                      onClick={() => {
-                        set({
-                          ...s,
-                          city: p.name,
-                          zone: p.timezone,
-                          lat: p.latitude,
-                          lon: p.longitude,
-                        });
-                        results(undefined);
-                      }}
-                    >
+                  {places.map((p, i) => (
+                    <SelectItem id={String(i)} key={i}>
                       {[p.name, p.admin1, p.country].filter(Boolean).join(", ")}
-                    </Button>
-                  ))
-                ))}
-              <div className={cx("pair", dialog && "max-[420px]:grid-cols-1")}>
-                {field("lat", "Latitude", "number")}
-                {field("lon", "Longitude", "number")}
+                    </SelectItem>
+                  ))}
+                </Select>
+              )}
+              <div className="flex flex-col gap-3 rounded-xl border border-separator-border bg-background-secondary-default p-3 sm:p-4">
+                <p
+                  className="text-body-2-regular text-text-secondary"
+                  role="status"
+                >
+                  {locationMessage ||
+                    "Search for your school’s town, use your location if you’re on site, or enter the forecast location manually."}
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:gap-4">
+                  {field("lat", "Latitude", "number")}
+                  {field("lon", "Longitude", "number")}
+                </div>
+                {field("zone", "Timezone (IANA)")}
               </div>
-              {field("zone", "Timezone (IANA)")}
-              <p className="text-body-2-regular">
-                Confirm the coordinates and timezone before saving. Forecasts
-                use the coordinates shown above.
-              </p>
-            </>
+            </section>
           )}
           {show("schedule") && (
-            <>
-              <fieldset>
-                <legend>Teaching days</legend>
-                <div className="row wrap">
-                  {Array.from({ length: 7 }, (_, j) => j + 1).map((i) => (
-                    <Button
-                      key={i}
-                      aria-pressed={s.days.includes(i)}
-                      variant={s.days.includes(i) ? "primary" : "secondary"}
-                      onClick={() =>
-                        set({
-                          ...s,
-                          days: s.days.includes(i)
-                            ? s.days.filter((x) => x !== i)
-                            : [...s.days, i].sort(),
-                        })
-                      }
-                    >
-                      {day("2026-12-" + (20 + i)).toFormat("ccc")}
-                    </Button>
-                  ))}
-                </div>
-              </fieldset>
-              <div className={cx("pair", dialog && "max-[420px]:grid-cols-1")}>
+            <section
+              className={setup ? setupSectionClass : "flex flex-col gap-4"}
+            >
+              {setup && (
+                <h2 className="text-title-3-semibold">Weekly schedule</h2>
+              )}
+              <TagGroup
+                label="Teaching days"
+                selectionMode="multiple"
+                disallowEmptySelection
+                disabledKeys={busy ? weekdays : undefined}
+                selectedKeys={s.days.map((day) => weekdays[day - 1])}
+                onSelectionChange={(keys) =>
+                  set({
+                    ...s,
+                    days: weekdays.flatMap((label, i) =>
+                      keys === "all" || keys.has(label) ? [i + 1] : [],
+                    ),
+                  })
+                }
+              >
+                {weekdays.map((label) => (
+                  <Tag id={label} key={label}>
+                    {label}
+                  </Tag>
+                ))}
+              </TagGroup>
+              <div className="grid gap-3 min-[400px]:grid-cols-2">
                 {field("open", "Opening time", "time")}
                 {field("close", "Closing time", "time")}
               </div>
               {field(
                 "rooms",
-                "Suitable indoor spaces (comma separated)",
+                setup
+                  ? "Indoor spaces (optional)"
+                  : "Suitable indoor spaces (comma separated)",
                 "text",
                 false,
               )}
-            </>
-          )}
-          {dialog && show("schedule") && roomNames.length > 0 && (
-            <fieldset>
-              <legend>Indoor alternatives</legend>
-              <p className="text-body-2-regular mb-3">
-                For suggested moves, a room with a capacity requires a group
-                size. Mark a date when staff cannot use the room.
-              </p>
-              {roomNames.map((room) => {
-                const rule = s.roomLimits?.find((r) => r.room === room);
-                return (
-                  <div
-                    className="flex flex-col gap-2 border-t border-separator-border py-3"
-                    key={room}
-                  >
-                    <strong className="wrap-anywhere">{room}</strong>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field
-                        label="Capacity"
-                        aria-label={room + " capacity"}
-                        type="number"
-                        min={1}
-                        max={100000}
-                        step={1}
-                        value={rule?.capacity ?? ""}
-                        onChange={(e) =>
-                          updateRoom(room, {
-                            capacity: e.target.value
-                              ? e.target.valueAsNumber
-                              : undefined,
-                          })
-                        }
-                      />
-                      <Field
-                        label="Unavailable on"
-                        aria-label={room + " unavailable on"}
-                        type="date"
-                        value={rule?.unavailable ?? ""}
-                        onChange={(e) =>
-                          updateRoom(room, {
-                            unavailable: e.target.value || undefined,
-                          })
-                        }
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </fieldset>
+              {setup && (
+                <p className="text-body-2-regular text-text-secondary">
+                  Separate room names with commas to use them as indoor
+                  alternatives.
+                </p>
+              )}
+              {setup && roomNames.length > 0 && (
+                <TagGroup
+                  label="Added indoor spaces"
+                  onRemove={(keys) =>
+                    set({
+                      ...s,
+                      rooms: roomNames
+                        .filter((room) => !keys.has(room))
+                        .join(", "),
+                    })
+                  }
+                  disabledKeys={busy ? roomNames : undefined}
+                >
+                  {roomNames.map((room) => (
+                    <Tag
+                      id={room}
+                      key={room}
+                      className="max-w-full wrap-anywhere"
+                    >
+                      {room}
+                    </Tag>
+                  ))}
+                </TagGroup>
+              )}
+              {roomNames.length > 0 && (
+                <fieldset className="min-w-0">
+                  <legend>Indoor alternatives</legend>
+                  <p className="text-body-2-regular mb-3">
+                    For suggested moves, a room with a capacity requires a group
+                    size. Mark a date when staff cannot use the room.
+                  </p>
+                  {roomNames.map((room) => {
+                    const rule = s.roomLimits?.find((r) => r.room === room);
+                    return (
+                      <div
+                        className="flex flex-col gap-2 border-t border-separator-border py-3"
+                        key={room}
+                      >
+                        <strong className="wrap-anywhere">{room}</strong>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Field
+                            label="Capacity"
+                            aria-label={room + " capacity"}
+                            type="number"
+                            min={1}
+                            max={100000}
+                            step={1}
+                            placeholder="e.g. 30"
+                            disabled={busy}
+                            value={rule?.capacity ?? ""}
+                            onChange={(e) =>
+                              updateRoom(room, {
+                                capacity: e.target.value
+                                  ? e.target.valueAsNumber
+                                  : undefined,
+                              })
+                            }
+                          />
+                          <div className="flex min-w-0 flex-col gap-1.5">
+                            <span className="text-body-medium text-text-primary">
+                              Unavailable on (optional)
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <DatePicker
+                                aria-label={room + " unavailable on"}
+                                isDisabled={busy}
+                                isModal
+                                value={
+                                  rule?.unavailable
+                                    ? parseDate(rule.unavailable)
+                                    : null
+                                }
+                                onChange={(date) =>
+                                  updateRoom(room, {
+                                    unavailable: date?.toString(),
+                                  })
+                                }
+                              />
+                              {rule?.unavailable && (
+                                <Button
+                                  size="small"
+                                  variant="ghost"
+                                  disabled={busy}
+                                  aria-label={
+                                    "Clear unavailable date for " + room
+                                  }
+                                  onClick={() =>
+                                    updateRoom(room, { unavailable: undefined })
+                                  }
+                                >
+                                  Clear
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </fieldset>
+              )}
+            </section>
           )}
           {show("air-quality") && (
-            <>
-              {field(
-                "limit",
-                "Review outdoor activities from US AQI (51–101)",
-                "number",
+            <section
+              className={setup ? setupSectionClass : "flex flex-col gap-4"}
+            >
+              {setup && (
+                <h2 className="text-title-3-semibold">Air quality policy</h2>
               )}
-              <Field
-                label="Precaution review threshold (optional)"
-                type="number"
-                min={51}
-                max={s.limit - 1}
-                step={1}
-                value={s.precautionLimit ?? ""}
-                onChange={(e) =>
-                  set({
-                    ...s,
-                    precautionLimit: e.target.value
-                      ? e.target.valueAsNumber
-                      : undefined,
-                  })
-                }
-              />
-              <small>
-                For activities requiring a more conservative respiratory review
-                policy. Enter a US AQI threshold below the school threshold, or
-                leave blank to use the school threshold.
-              </small>
+              <div className="grid gap-3 min-[540px]:grid-cols-2">
+                {field(
+                  "limit",
+                  "Review outdoor activities from US AQI (51–101)",
+                  "number",
+                )}
+                <Field
+                  label="Precaution review threshold (optional)"
+                  type="number"
+                  min={51}
+                  max={s.limit - 1}
+                  step={1}
+                  disabled={busy}
+                  placeholder={s.limit > 75 ? "e.g. 75" : undefined}
+                  value={s.precautionLimit ?? ""}
+                  onChange={(e) =>
+                    set({
+                      ...s,
+                      precautionLimit: e.target.value
+                        ? e.target.valueAsNumber
+                        : undefined,
+                    })
+                  }
+                />
+              </div>
+              <p className="text-body-2-regular text-text-secondary">
+                Set a lower threshold for activities marked for extra
+                respiratory precautions. Leave it blank to use the school
+                threshold.
+              </p>
               {field(
                 "restriction",
                 "Active local restriction (pauses outdoor suggestions)",
                 "text",
                 false,
               )}
-            </>
+            </section>
           )}
           {!dialog && (
-            <Button type="submit" variant="primary">
-              {w ? "Save settings" : "Create school"}
-            </Button>
+            <div className="flex flex-col items-start gap-3">
+              {(setup?.error || validation) && (
+                <p
+                  className="rounded-xl border border-border-error-default bg-background-primary-default px-3 py-2 text-body-regular text-text-error-primary"
+                  role="alert"
+                >
+                  {setup?.error || validation}
+                </p>
+              )}
+              <Button
+                type="submit"
+                variant="primary"
+                className="w-full sm:w-auto"
+                aria-busy={busy}
+                disabled={busy || locationBusy}
+              >
+                {w ? "Save settings" : "Create school"}
+              </Button>
+            </div>
           )}
         </form>
       )}
@@ -695,7 +898,7 @@ export function Settings({
       )}
     </>
   );
-  if (!dialog) return <div className="panel settings">{content}</div>;
+  if (!dialog) return content;
   return (
     <SettingsModal
       isOpen={dialog.open}
@@ -711,7 +914,7 @@ export function Settings({
             form={formId}
             type="submit"
             variant="primary"
-            disabled={dialog.busy}
+            disabled={busy || locationBusy}
           >
             {dialog.busy ? "Saving…" : "Save settings"}
           </Button>

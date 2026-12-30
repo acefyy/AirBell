@@ -52,6 +52,7 @@ export interface DatePickerProps {
   minValue?: CalendarDate;
   maxValue?: CalendarDate;
   isDisabled?: boolean;
+  isModal?: boolean;
   className?: string;
   "aria-label"?: string;
   /** Anchor the popover to an external element instead of DatePicker's own
@@ -69,6 +70,7 @@ export function DatePicker({
   minValue,
   maxValue,
   isDisabled,
+  isModal = false,
   className,
   "aria-label": ariaLabel = "Date",
   triggerRef: externalTriggerRef,
@@ -135,6 +137,9 @@ export function DatePicker({
       {!isExternal && (
         <button
           ref={ownTriggerRef}
+          aria-label={
+            committedValue ? ariaLabel + ", " + formatTriggerDate(committedValue, locale) : ariaLabel
+          }
           aria-expanded={isOpen}
           aria-haspopup="dialog"
           type="button"
@@ -155,7 +160,7 @@ export function DatePicker({
         onOpenChange={openChange}
         offset={4}
         placement="bottom end"
-        isNonModal
+        isNonModal={!isModal}
         className={cx(popoverClassName, "w-[342px] max-w-[calc(100vw-1.5rem)]")}
       >
         <Dialog aria-label={ariaLabel} className="outline-none">
