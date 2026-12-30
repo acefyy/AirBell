@@ -55,11 +55,11 @@ export function DailyBrief({
   }
   return (
     <>
-      <div className="row spread wrap print:hidden">
-        <p className="text-body-2-regular">
-          Exports are snapshots. Staff names and private notes are excluded.
-        </p>
-        {rows.length > 0 && (
+      {rows.length > 0 && (
+        <div className="row spread wrap print:hidden">
+          <p className="text-body-2-regular">
+            Exports omit staff names and private notes.
+          </p>
           <div className="row wrap">
             <Button
               variant="secondary"
@@ -72,8 +72,8 @@ export function DailyBrief({
               Print or save PDF
             </Button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
       {preview && (
         <Modal title="Morning email preview" close={() => setPreview(false)}>
           <small className="text-body-2-regular">
@@ -177,11 +177,10 @@ export function DailyBrief({
           and current conditions before activities.
         </p>
       </article>
-      <div className="print:hidden rounded-2xl border border-separator-border px-3 py-2">
+      <div className="panel print:hidden">
         <div className="row spread wrap">
           <div>
             <h2>Morning email</h2>
-            <small>A short summary for staff before opening.</small>
           </div>
           <Button
             variant="secondary"

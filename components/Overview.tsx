@@ -1,9 +1,5 @@
 "use client";
 import {
-  RiCalendarEventLine,
-  RiSunLine,
-  RiTimeLine,
-  RiAlarmWarningLine,
   RiArrowRightLine,
   RiArrowRightSLine,
   RiHome4Line,
@@ -11,7 +7,6 @@ import {
   RiInformationLine,
   RiWalkLine,
 } from "@remixicon/react";
-import { StatCards } from "@/components/application/dashboard/stat-cards";
 import {
   Table,
   TableHeader,
@@ -22,7 +17,6 @@ import {
 } from "@/components/base/table/table";
 import { Chip } from "@/components/base/badges/chip";
 import { Button } from "@/components/base/buttons/button";
-import { ProgressBar } from "@/components/base/progress/progress";
 import { day, on, shift, minutes } from "@/lib/model";
 import { DayPlanButton } from "./DayPlan";
 import { WindowFinder } from "./WindowFinder";
@@ -55,7 +49,6 @@ export function Overview({
     before,
     after,
     incomplete,
-    preserved,
   } = previewDay(w, f, date);
   const next = Array.from({ length: 6 }, (_, i) => shift(date, i + 1))
     .map((d) => ({ date: d, count: pending(w, f, d).length }))
@@ -65,58 +58,17 @@ export function Overview({
     0,
   );
   const measurements = outside.map((a) => measure(a, w.school, f));
-  const risk = before;
   return (
     <>
-      <StatCards
-        stats={[
-          {
-            icon: RiCalendarEventLine,
-            label: "Scheduled activities",
-            value: String(events.length),
-            caption: day(date).toFormat("ccc"),
-            color: "blue",
-          },
-          {
-            icon: RiSunLine,
-            label: "Outdoor time",
-            value: String(duration),
-            caption: "min",
-            color: "neutral",
-          },
-          {
-            icon: RiAlarmWarningLine,
-            label: "At or above limit",
-            value: incomplete ? "N/A" : String(risk),
-            caption: incomplete ? "Unknown" : "min",
-            color: risk ? "orange" : "neutral",
-          },
-          {
-            icon: RiTimeLine,
-            label: "Time retained in proposed moves",
-            value: String(preserved),
-            caption: "min",
-            color: "neutral",
-          },
-        ]}
-      />
       <div className="grid gap-4 xl:gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,1fr)]">
         <ForecastChart f={f} date={date} s={w.school} />
-        <section className="panel">
+        <section className="panel max-xl:order-first">
           <div className="row spread">
-            <h2>Review queue</h2>
+            <h2>Needs review</h2>
             <Chip color={queue.length ? "orange" : "neutral"} variant="subtle">
               {queue.length} pending
             </Chip>
           </div>
-          {outside.length > 0 && (
-            <ProgressBar
-              label="Share of outdoor activities flagged"
-              showValueLabel={false}
-              value={queue.length}
-              maxValue={outside.length}
-            />
-          )}
           <div className="flex flex-col gap-4">
             {queue.slice(0, 3).map(({ a, p }) => {
               const Icon =
@@ -169,16 +121,17 @@ export function Overview({
           <div className="mt-auto flex flex-col gap-2">
             {choices.length > 0 && (
               <>
-                {before > after && (
+                {!incomplete && before > after && (
                   <p className="text-body-2-medium text-accent-600">
-                    {before - after} fewer flagged minutes with this plan
+                    The proposed changes cut time at or above the limit by{" "}
+                    {before - after} min.
                   </p>
                 )}
                 <DayPlanButton open={openPlan} />
               </>
             )}
             <Button
-              variant={choices.length ? "ghost" : "secondary"}
+              variant="secondary"
               trailingIcon={RiArrowRightLine}
               onClick={() => review(date)}
             >
@@ -186,10 +139,16 @@ export function Overview({
             </Button>
           </div>
         </section>
-        <WindowFinder {...{ w, f, date, add }} />
+
         <section className="panel @container">
           <div className="row spread wrap">
-            <h2>Outdoor activities</h2>
+            <div>
+              <h2>Outdoor activities</h2>
+              <p className="text-body-2-regular text-text-secondary">
+                {outside.length} of {events.length} activities · {duration} min
+                outdoors
+              </p>
+            </div>
             <Button
               size="small"
               variant="ghost"
@@ -254,9 +213,11 @@ export function Overview({
           <h2>Upcoming reviews</h2>
           {next.length ? (
             next.map((d) => (
-              <button
+              <Button
+                variant="secondary"
+                trailingIcon={RiArrowRightSLine}
                 key={d.date}
-                className="line row spread"
+                className="w-full justify-between [&>span]:flex-1 [&>span]:justify-between"
                 onClick={() => review(d.date)}
               >
                 <span className="text-body-medium">
@@ -264,15 +225,15 @@ export function Overview({
                 </span>
                 <span className="flex items-center gap-2 text-text-secondary">
                   {d.count} {d.count === 1 ? "activity" : "activities"}
-                  <RiArrowRightSLine className="size-4" aria-hidden />
                 </span>
-              </button>
+              </Button>
             ))
           ) : (
             <p>None in the next six days.</p>
           )}
         </section>
       </div>
+      <WindowFinder {...{ w, f, date, add }} />
     </>
   );
 }

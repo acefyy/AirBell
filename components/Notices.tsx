@@ -1,8 +1,11 @@
 "use client";
+import { ButtonLink } from "@/components/base/buttons/button";
 import { Chip } from "@/components/base/badges/chip";
 import {
   RiAddLine,
   RiLink,
+  RiWhatsappLine,
+  RiExternalLinkLine,
   RiEditLine,
   RiMegaphoneLine,
 } from "@remixicon/react";
@@ -104,7 +107,7 @@ export function Notices({
             aria-hidden
           />
           <h2>No changes for this day</h2>
-          <p>Approve a schedule change to create a parent notice.</p>
+          <p>Approve a change in Review first.</p>
         </section>
       )}
       {w.notices.length > 0 && <h2>All notices</h2>}
@@ -140,31 +143,41 @@ export function Notices({
               </summary>
               <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{v.body}</p>
             </details>
-            <div className="row wrap">
+            <div className="flex flex-wrap items-center gap-2 border-t border-separator-border pt-4">
               {v.published ? (
                 <>
-                  <a
-                    className="link"
+                  <ButtonLink
+                    variant="secondary"
+                    trailingIcon={RiExternalLinkLine}
                     target="_blank"
-                    rel="noopener"
+                    rel="noopener noreferrer"
                     href={link}
                   >
                     View notice
-                  </a>
-                  {!outdated &&
-                    languages.map((lang) => (
-                      <a
-                        key={lang}
-                        className="link"
-                        target="_blank"
-                        rel="noopener"
-                        lang={lang}
-                        dir={noticeLanguages[lang].dir}
-                        href={link + "?lang=" + lang}
-                      >
-                        {noticeLanguages[lang].native}
-                      </a>
-                    ))}
+                  </ButtonLink>
+                  {!outdated && languages.length > 0 && (
+                    <details>
+                      <summary className="cursor-pointer text-body-2-medium text-text-secondary">
+                        Language links
+                      </summary>
+                      <div className="row wrap pt-2">
+                        {languages.map((lang) => (
+                          <ButtonLink
+                            variant="secondary"
+                            size="small"
+                            key={lang}
+                            target="_blank"
+                            rel="noopener"
+                            lang={lang}
+                            dir={noticeLanguages[lang].dir}
+                            href={link + "?lang=" + lang}
+                          >
+                            {noticeLanguages[lang].native}
+                          </ButtonLink>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                   {!outdated && (
                     <>
                       <Button
@@ -180,17 +193,21 @@ export function Notices({
                       >
                         {copied === v.id ? "Copied" : "Copy link"}
                       </Button>
-                      <a
-                        className="link"
+                      <ButtonLink
+                        leadingIcon={RiWhatsappLine}
                         href={"https://wa.me/?text=" + encodeURIComponent(link)}
                         target="_blank"
                         rel="noopener"
                       >
                         WhatsApp
-                      </a>
+                      </ButtonLink>
                     </>
                   )}
-                  <Button onClick={() => run({ op: "withdraw", id: v.id })}>
+                  <Button
+                    variant="ghost"
+                    className="text-text-error-primary"
+                    onClick={() => run({ op: "withdraw", id: v.id })}
+                  >
                     Unpublish
                   </Button>
                 </>

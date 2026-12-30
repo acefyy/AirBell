@@ -1,5 +1,14 @@
 "use client";
 import {
+  Table,
+  TableHeader,
+  TableColumn,
+  TableBody,
+  TableRow,
+  TableCell,
+} from "@/components/base/table/table";
+
+import {
   RiSunLine,
   RiBuildingLine,
   RiArrowRightLine,
@@ -152,18 +161,50 @@ export function Agenda({
             : "No " + (outside ? "outdoor " : "") + "activities scheduled."}
         </p>
       )}
-      {items.map((a) => (
-        <button className="line row spread" key={a.id} onClick={() => edit(a)}>
-          <div>
-            <b>{a.name}</b>
-            <small>
-              {a.start}–{a.end} · {a.type}
-              {a.extraPrecautions ? " · Extra precautions" : ""}
-            </small>
-          </div>
-          <Tag {...{ a, w, f }} />
-        </button>
-      ))}
+      {items.length > 0 && (
+        <Table
+          aria-label="Daily agenda"
+          onRowAction={(id) => {
+            const a = items.find((a) => a.id === id);
+            if (a) edit(a);
+          }}
+        >
+          <TableHeader>
+            <TableColumn isRowHeader>Activity</TableColumn>
+            <TableColumn className="hidden md:table-cell">Time</TableColumn>
+            <TableColumn>Conditions</TableColumn>
+          </TableHeader>
+          <TableBody>
+            {items.map((a) => (
+              <TableRow
+                key={a.id}
+                id={a.id}
+                textValue={a.name}
+                className="cursor-pointer hover:bg-background-secondary-default"
+              >
+                <TableCell>
+                  <div className="flex flex-col gap-1 whitespace-normal">
+                    <span className="text-body-medium">{a.name}</span>
+                    <span className="text-body-2-regular text-text-secondary">
+                      {a.type}
+                      {a.extraPrecautions ? " · Extra precautions" : ""}
+                    </span>
+                    <span className="md:hidden tabular-nums">
+                      {a.start}–{a.end}
+                    </span>
+                  </div>
+                </TableCell>
+                <TableCell className="hidden md:table-cell tabular-nums">
+                  {a.start}–{a.end}
+                </TableCell>
+                <TableCell>
+                  <Tag {...{ a, w, f }} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
     </div>
   );
 }
@@ -432,8 +473,8 @@ export function Review({
       </div>
       {list.length > 1 && (
         <p>
-          These options are calculated individually. Preview the day plan to
-          coordinate times and rooms across activities.
+          Preview the day plan to check for time and room conflicts before
+          approving multiple changes.
         </p>
       )}
       {list.map((a) => {
@@ -452,7 +493,7 @@ export function Review({
             <p>{p.reason}</p>
             <div className="comparison row wrap">
               <div>
-                <small>Original · {date}</small>
+                <small>Original plan</small>
                 {summary(a)}
               </div>
               <RiArrowRightLine
@@ -464,19 +505,25 @@ export function Review({
                 <b>{p.after ? summary(p.after) : "Staff decision needed"}</b>
               </div>
             </div>
-            <small>
-              {!f.demo && source(false) + " · "}
-              {p.peak === null
-                ? "Incomplete coverage"
-                : "Full interval modeled"}{" "}
-              · {a.flexible ? "Flexible" : "Fixed time"} · {a.priority} priority
-              {a.extraPrecautions &&
-                " · Extra precautions · " +
-                  reviewThreshold(a, w.school) +
-                  " US AQI threshold"}
-              · {a.alternative || "No indoor alternative"} ·{" "}
-              {a.staff || "No staff assigned"}
-            </small>
+            <details>
+              <summary className="cursor-pointer text-body-2-medium text-text-secondary">
+                Activity and forecast details
+              </summary>
+              <small className="mt-2">
+                {!f.demo && source(false) + " · "}
+                {p.peak === null
+                  ? "Incomplete coverage"
+                  : "Full interval modeled"}{" "}
+                · {a.flexible ? "Flexible" : "Fixed time"} · {a.priority}{" "}
+                priority
+                {a.extraPrecautions &&
+                  " · Extra precautions · " +
+                    reviewThreshold(a, w.school) +
+                    " US AQI threshold"}
+                · {a.alternative || "No indoor alternative"} ·{" "}
+                {a.staff || "No staff assigned"}
+              </small>
+            </details>
             <div className="row wrap">
               {p.after ? (
                 <Button
@@ -502,43 +549,77 @@ export function Review({
           outdoor activities.
         </p>
       )}
-      <h2>Decision history</h2>
-      <div className="panel">
-        {!w.history.length && (
+      <section className="panel">
+        <h2>Decision history</h2>
+        {!w.history.length ? (
           <p>Approved and rejected plans will appear here.</p>
+        ) : (
+          <Table aria-label="Decision history">
+            <TableHeader>
+              <TableColumn isRowHeader>Activity</TableColumn>
+              <TableColumn className="hidden md:table-cell">
+                Activity date
+              </TableColumn>
+              <TableColumn>Action</TableColumn>
+            </TableHeader>
+            <TableBody>
+              {w.history.map((h) => (
+                <TableRow key={h.id} id={h.id} textValue={h.before.name}>
+                  <TableCell>
+                    <div className="flex flex-col items-start gap-1 whitespace-normal">
+                      <span className="text-body-medium">
+                        {h.before.name} ·{" "}
+                        <Chip
+                          variant="caption"
+                          color={
+                            h.status === "Approved"
+                              ? "lime"
+                              : h.status === "Rejected"
+                                ? "orange"
+                                : "neutral"
+                          }
+                        >
+                          {h.status}
+                        </Chip>
+                      </span>
+                      <span className="md:hidden text-body-2-regular text-text-secondary">
+                        {day(h.before.date).toFormat("d LLL yyyy")}
+                      </span>
+                      <details className="text-body-2-regular text-text-secondary">
+                        <summary className="cursor-pointer text-body-2-medium">
+                          {h.action}
+                        </summary>
+                        <p>{h.reason}</p>
+                        {h.after && (
+                          <p>
+                            {summary(h.before)} → {summary(h.after)} · At
+                            decision time {h.impact[0]} → {h.impact[1]} flagged
+                            min
+                          </p>
+                        )}
+                      </details>
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {day(h.before.date).toFormat("d LLL yyyy")}
+                  </TableCell>
+                  <TableCell>
+                    {h.status !== "Undone" && (
+                      <Button
+                        size="small"
+                        leadingIcon={RiArrowGoBackLine}
+                        onClick={() => run({ op: "undo", id: h.id })}
+                      >
+                        Undo
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
-        {w.history.map((h) => (
-          <div className="line row spread" key={h.id}>
-            <div>
-              <b>
-                {h.before.name} ·{" "}
-                <span
-                  className={h.status === "Approved" ? "approved" : undefined}
-                >
-                  {h.status}
-                </span>
-              </b>
-              <small>
-                {h.before.date} · {h.action} · {h.reason}
-              </small>
-              {h.after && (
-                <small>
-                  {summary(h.before)} → {summary(h.after)} · At decision time{" "}
-                  {h.impact[0]} → {h.impact[1]} flagged min
-                </small>
-              )}
-            </div>
-            {h.status !== "Undone" && (
-              <Button
-                leadingIcon={RiArrowGoBackLine}
-                onClick={() => run({ op: "undo", id: h.id })}
-              >
-                Undo
-              </Button>
-            )}
-          </div>
-        ))}
-      </div>
+      </section>
     </>
   );
 }
@@ -559,9 +640,8 @@ export function Impact({ w, f, date }: ScheduleProps) {
         stats={[
           {
             icon: RiCalendarCheckLine,
-            label: "Reviewed",
+            label: "Decisions",
             value: String(active.length),
-            caption: "total",
             color: "neutral",
           },
           {
@@ -570,7 +650,6 @@ export function Impact({ w, f, date }: ScheduleProps) {
             value: String(
               approved.filter((h) => h.action === "Reschedule").length,
             ),
-            caption: "approved",
             color: "blue",
           },
           {
@@ -579,7 +658,6 @@ export function Impact({ w, f, date }: ScheduleProps) {
             value: String(
               approved.filter((h) => h.action === "Move indoors").length,
             ),
-            caption: "approved",
             color: "blue",
           },
           {
@@ -592,8 +670,8 @@ export function Impact({ w, f, date }: ScheduleProps) {
         ]}
       />
       <section className="panel">
-        <h2>Modeled schedule impact</h2>
-        <p>Outdoor minutes at or above each activity’s review threshold</p>
+        <h2>Outdoor time at or above the limit</h2>
+        <p>Each activity uses its own review threshold.</p>
         {totals.map((n, i) => (
           <div key={i}>
             <div className="row spread">
@@ -633,21 +711,27 @@ export function Impact({ w, f, date }: ScheduleProps) {
             ))}
           </div>
         )}
-        {Object.entries({
-          "Missing data before": originalMissing,
-          "Missing data after": missing,
-        }).map(([k, v]) => (
-          <div className="line row spread" key={k}>
-            {k}
-            <b>{v}</b>
-          </div>
-        ))}
-        <small>
-          Both schedules use the same displayed forecast and school policy.
-          Manual edits appear on both sides. Unknown intervals are excluded.
-          Minutes count per activity and do not measure exposure or health
-          outcomes.
-        </small>
+        {(originalMissing > 0 || missing > 0) &&
+          Object.entries({
+            "Missing data before": originalMissing,
+            "Missing data after": missing,
+          }).map(([k, v]) => (
+            <div className="line row spread" key={k}>
+              {k}
+              <b>{v}</b>
+            </div>
+          ))}
+        <details>
+          <summary className="cursor-pointer text-body-2-medium text-text-secondary">
+            How this is calculated
+          </summary>
+          <small className="mt-2">
+            Both schedules use the same displayed forecast and school policy.
+            Manual edits appear on both sides. Unknown intervals are excluded.
+            Minutes count per activity and do not measure exposure or health
+            outcomes.
+          </small>
+        </details>
       </section>
     </>
   );

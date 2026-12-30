@@ -28,7 +28,7 @@ export function WindowFinder({ w, f, date, add }: Props) {
     [w, f, date, duration],
   );
   return (
-    <section className="panel md:col-span-2 @container">
+    <section className="panel @container">
       <div className="row spread wrap">
         <div className="flex flex-col gap-1">
           <h2 className="flex gap-2 items-center">
@@ -36,8 +36,8 @@ export function WindowFinder({ w, f, date, add }: Props) {
             Outdoor time finder
           </h2>
           <p className="text-body-2-regular">
-            Lowest peak US AQI in a free slot below {w.school.limit}. Choose a
-            time to add an activity.
+            Choose a free time to add an activity. Each day shows the lowest
+            peak US AQI below {w.school.limit}.
           </p>
         </div>
         <SegmentedControl

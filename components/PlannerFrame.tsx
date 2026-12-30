@@ -169,7 +169,7 @@ export function PlannerFrame({
             <strong className="text-body-2-medium text-text-primary">
               Demo mode
             </strong>
-            {" · "}Sample school data and simulated forecasts
+            {" · "}Sample school and forecast
           </p>
           <Button
             variant="ghost"
@@ -303,7 +303,7 @@ export function PlannerFrame({
               />
             </div>
           </header>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-separator-border bg-background-secondary-default p-2 sm:p-3 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
             <div className="flex flex-wrap gap-1.5 items-center">
               <IconButton
                 aria-label="Previous"
@@ -327,7 +327,7 @@ export function PlannerFrame({
                 onClick={() => move(1)}
               />
               {date !== now && (
-                <Button variant="ghost" onClick={() => go(now)}>
+                <Button variant="secondary" onClick={() => go(now)}>
                   {w.demo ? "Reset date" : "Today"}
                 </Button>
               )}

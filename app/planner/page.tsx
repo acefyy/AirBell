@@ -454,7 +454,7 @@ function Planner({
         {visiblePage === "Overview" &&
           w.scenario &&
           (w.scenario === "respiratory" || w.scenario === "no-indoor") && (
-            <div className="panel">
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-background-secondary-default p-4">
               <h2>
                 {w.scenario === "respiratory"
                   ? "Respiratory prevention"
@@ -462,8 +462,8 @@ function Planner({
               </h2>
               <p>
                 {w.scenario === "respiratory"
-                  ? "In the starting timetable, two outdoor clubs share an 88 US AQI forecast at noon. The skills club has a more conservative 75 US AQI school review policy, while the games club follows the general threshold of 101."
-                  : "This school has no approved indoor alternatives. See which outdoor activities can be moved to a different time and which still need staff review."}
+                  ? "At noon, the forecast is 88 US AQI. Skills club needs review at 75, games club at 101."
+                  : "Check which activities can move to another time."}
               </p>
               {w.scenario === "respiratory" && (
                 <Button onClick={() => navigate("Prevention")}>
@@ -535,6 +535,7 @@ function Planner({
         )}
         {visiblePage === "Impact" && (
           <>
+            <Impact {...props} />
             {canNotify && approved.length > 0 && (
               <Button
                 className="self-start"
@@ -544,7 +545,6 @@ function Planner({
                 Parent notices
               </Button>
             )}
-            <Impact {...props} />
           </>
         )}
         {visiblePage === "Notices" && <Notices w={w} date={date} run={run} />}

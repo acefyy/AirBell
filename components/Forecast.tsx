@@ -1,4 +1,6 @@
 "use client";
+import { ButtonLink } from "@/components/base/buttons/button";
+
 import { useState } from "react";
 import {
   SegmentedControl,
@@ -201,15 +203,41 @@ export function Credit({ f, s }: { f: Forecast; s: School }) {
         Local orders take precedence. Check indoor conditions and official
         advice. This planner cannot guarantee safety.
       </p>
-      <a href="https://open-meteo.com/en/docs/air-quality-api">Open-Meteo</a> ·{" "}
-      <a href="https://atmosphere.copernicus.eu/">CAMS</a> ·{" "}
-      <a href="https://document.airnow.gov/air-quality-and-outdoor-guidance-for-schools.pdf">
-        AirNow schools guide
-      </a>{" "}
-      ·{" "}
-      <a href="https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication">
-        WHO air pollution guidance
-      </a>
+      <details>
+        <summary className="cursor-pointer text-body-2-medium">
+          Forecast sources and guidance
+        </summary>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <ButtonLink
+            variant="ghost"
+            size="small"
+            href="https://open-meteo.com/en/docs/air-quality-api"
+          >
+            Open-Meteo
+          </ButtonLink>
+          <ButtonLink
+            variant="ghost"
+            size="small"
+            href="https://atmosphere.copernicus.eu/"
+          >
+            CAMS
+          </ButtonLink>
+          <ButtonLink
+            variant="ghost"
+            size="small"
+            href="https://document.airnow.gov/air-quality-and-outdoor-guidance-for-schools.pdf"
+          >
+            AirNow schools guide
+          </ButtonLink>
+          <ButtonLink
+            variant="ghost"
+            size="small"
+            href="https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication"
+          >
+            WHO air pollution guidance
+          </ButtonLink>
+        </div>
+      </details>
     </footer>
   );
 }

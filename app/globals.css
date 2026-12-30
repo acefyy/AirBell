@@ -264,6 +264,15 @@
   [role="dialog"] {
     @apply text-body-regular text-text-primary;
   }
+  .workspace :where(p, small, footer, .muted) {
+    @apply text-body-2-regular text-text-secondary;
+  }
+  .workspace :where(b, strong, h3) {
+    @apply text-body-medium text-text-primary;
+  }
+  .workspace .comparison {
+    @apply rounded-2xl bg-background-secondary-default;
+  }
   .workspace .line {
     @apply border-separator-border;
   }

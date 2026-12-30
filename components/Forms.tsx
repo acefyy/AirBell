@@ -1,4 +1,6 @@
 "use client";
+import { ButtonLink } from "@/components/base/buttons/button";
+
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { FileUpload } from "@/components/base/file-upload/file-upload";
@@ -228,15 +230,16 @@ export function Importer({ w, close, run, date }: Props & { date: string }) {
         Use yes or no for outdoor, flexible and weekly. Use extraPrecautions to
         flag activities for extra precautions. Times use the school timezone.
       </p>
-      <a
-        className="link"
+      <ButtonLink
+        variant="secondary"
+        className="self-start"
         download="airbell.csv"
         href={
           "data:text/csv;charset=utf-8," + encodeURIComponent(template(date))
         }
       >
         Download CSV template
-      </a>
+      </ButtonLink>
       <FileUpload
         onReset={() => set(undefined)}
         allowedExtensions={["csv"]}

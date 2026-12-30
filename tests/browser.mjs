@@ -344,7 +344,7 @@ try {
   await p.getByText("Edited event copy").waitFor({ state: "hidden" });
   await click("Import CSV");
   const csv = decodeURIComponent(
-    (await p.getByText("Download CSV template").getAttribute("href")).split(
+    (await p.getByRole("link", { name: "Download CSV template" }).getAttribute("href")).split(
       ",",
     )[1],
   );
@@ -378,6 +378,11 @@ try {
   await click("Publish");
   await click("Copy link");
   const url = await p.evaluate(() => navigator.clipboard.readText());
+  const whatsapp = p.getByRole("link", { name: "WhatsApp" });
+  assert.equal(
+    await whatsapp.getAttribute("href"),
+    "https://wa.me/?text=" + encodeURIComponent(url),
+  );
   const pub = await browser.newPage();
   assert.equal((await pub.goto(url)).status(), 200);
   assert.ok(
@@ -489,6 +494,7 @@ try {
   await click("Notifications");
   await click("Check notices");
   await see("This link is still public");
+  assert.equal(await whatsapp.count(), 0);
   assert.equal((await pub.goto(publicNotice)).status(), 200);
   await pub
     .getByText("This notice may be outdated.", { exact: false })

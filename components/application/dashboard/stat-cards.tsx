@@ -12,7 +12,7 @@ type Stat = {
   icon: IconComponent;
   label: string;
   value: string;
-  caption: string;
+  caption?: string;
   color: ChipColor;
 };
 export function StatCards({ stats }: { stats: Stat[] }) {
@@ -26,8 +26,8 @@ export function StatCards({ stats }: { stats: Stat[] }) {
 }
 function PlainStatCard({ stat }: { stat: Stat }) {
   return (
-    <section className="flex h-[132px] min-w-0 flex-col items-start justify-between rounded-2xl bg-background-secondary-default p-3 sm:p-4">
-      <span className="flex items-center rounded-md bg-stat-card-icon-background p-1.5">
+    <section className="flex min-w-0 items-start gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4">
+      <span className="hidden xl:flex items-center rounded-xl bg-stat-card-icon-background p-1.5">
         <stat.icon
           className={cx(
             "size-5 shrink-0",
@@ -43,12 +43,14 @@ function PlainStatCard({ stat }: { stat: Stat }) {
           {stat.label}
         </p>
         <div className="flex w-full flex-wrap items-center gap-2">
-          <p className="text-title-1-medium whitespace-nowrap text-text-primary">
+          <p className="text-title-2-medium whitespace-nowrap text-text-primary">
             {stat.value}
           </p>
-          <Chip variant="subtle" color={stat.color}>
-            {stat.caption}
-          </Chip>
+          {stat.caption && (
+            <Chip variant="subtle" color={stat.color}>
+              {stat.caption}
+            </Chip>
+          )}
         </div>
       </div>
     </section>

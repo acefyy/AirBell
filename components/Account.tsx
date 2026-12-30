@@ -12,10 +12,17 @@ import {
 } from "@remixicon/react";
 import { FlightLink, useDeparture, usePageReady } from "./PageFlight";
 import { Button, Field, Brand } from "./ui";
+import { buttonStyles } from "@/components/base/buttons/button";
+import { cx } from "@/utils/cx";
 import { IconButton } from "@/components/base/buttons/icon-button";
 import { Spinner } from "@/components/base/spinner/spinner";
 import { Glide } from "./Paper";
 
+const accountAction = cx(
+  buttonStyles.base,
+  buttonStyles.variant.secondary,
+  buttonStyles.size.medium,
+);
 const screens = {
   signup: [
     "Create your account",
@@ -278,14 +285,13 @@ export function Account({
             </Button>
           )}
           {reset && (
-            <FlightLink href="/planner?forgot" className="link">
+            <FlightLink href="/planner?forgot" className={accountAction}>
               Request another reset link
             </FlightLink>
           )}
           {inbox && (
-            <button
-              type="button"
-              className="link"
+            <Button
+              variant="ghost"
               onClick={() => {
                 setInbox(undefined);
                 setSent(false);
@@ -293,16 +299,16 @@ export function Account({
               }}
             >
               Use a different email
-            </button>
+            </Button>
           )}
           {mode === "signin" && !inbox ? (
-            <FlightLink href="/planner?signup" className="link">
+            <FlightLink href="/planner?signup" className={accountAction}>
               Create an account
             </FlightLink>
           ) : (
             <FlightLink
               href={query.has("signin") ? "/planner" : "/planner?signin"}
-              className="link"
+              className={accountAction}
             >
               Back to sign in
             </FlightLink>
