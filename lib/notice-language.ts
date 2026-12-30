@@ -37,3 +37,11 @@ export function noticeLanguage(value: unknown): NoticeLanguage {
   const lang = translationLanguage.safeParse(value);
   return lang.success ? lang.data : "en";
 }
+
+export const noticeHeadings = {
+  en: ["What changed?", "What should families do?"],
+  es: ["¿Qué cambió?", "¿Qué deben hacer las familias?"],
+  fr: ["Quels changements ?", "Que doivent faire les familles ?"],
+  ar: ["ما الذي تغير؟", "ما المطلوب من الأسر؟"],
+  ur: ["کیا تبدیلی ہوئی؟", "گھر والوں کو کیا کرنا چاہیے؟"],
+} satisfies Record<NoticeLanguage, [string, string]>;

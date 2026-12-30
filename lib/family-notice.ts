@@ -8,6 +8,7 @@ import {
 } from "./model";
 import {
   noticeLanguages,
+  noticeHeadings,
   type NoticeLanguage,
   type NoticeTranslation,
 } from "./notice-language";
@@ -17,14 +18,6 @@ const demoRoomsUrdu: Record<string, string> = {
   Gym: "اندرونی کھیل گاہ",
   "Activity room": "سرگرمی کا کمرہ",
 };
-
-const headings = {
-  en: ["What changed?", "What should families do?"],
-  es: ["¿Qué cambió?", "¿Qué deben hacer las familias?"],
-  fr: ["Quels changements ?", "Que doivent faire les familles ?"],
-  ar: ["ما الذي تغير؟", "ما المطلوب من الأسر؟"],
-  ur: ["کیا تبدیلی ہوئی؟", "گھر والوں کو کیا کرنا چاہیے؟"],
-} satisfies Record<NoticeLanguage, [string, string]>;
 
 const templates = {
   en: {
@@ -144,8 +137,8 @@ export function familyDraft(
     title: t.title(when),
     body: [
       intro,
-      headings[lang][0] + "\n" + lines.join("\n"),
-      headings[lang][1] + "\n" + t.instructions,
+      noticeHeadings[lang][0] + "\n" + lines.join("\n"),
+      noticeHeadings[lang][1] + "\n" + t.instructions,
     ].join("\n\n"),
   };
 }

@@ -367,6 +367,9 @@ try {
   await snap("impact");
   await click("Notices");
   await click("Create notice");
+  await click("Preview notice");
+  await p.getByRole("dialog").getByRole("heading", {name:"What changed?"}).waitFor();
+  await click("Back to editor");
   assert.equal(
     await p
       .getByRole("dialog")
@@ -397,7 +400,7 @@ try {
     .getByRole("heading", { name: "Why did the plan change?" })
     .waitFor();
   await click("Unpublish");
-  await see("Draft");
+  await p.getByText("Draft", { exact: true }).waitFor();
   assert.equal((await pub.reload()).status(), 404);
   assert.deepEqual(
     await phaseChanges.jsonValue(),
@@ -481,7 +484,7 @@ try {
   assert.doesNotMatch(message, /Grade 6 PE|School team/);
   await click("Save draft");
   await click("Publish");
-  await see("Published");
+  await p.getByText("Published", { exact: true }).filter({visible:true}).first().waitFor();
   const publicNotice = await p
     .getByRole("link", { name: "View notice" })
     .getAttribute("href");
@@ -606,6 +609,7 @@ try {
     await pub.locator(".familyNoticeContent").getAttribute("dir"),
     "rtl",
   );
+  await pub.locator(".familyExplanation summary").click();
   assert.match(await pub.locator("main").innerText(), /75 US AQI/);
   assert.match(await pub.locator("main").innerText(), /88 US AQI/);
   await pub.getByText(added, { exact: false }).waitFor();

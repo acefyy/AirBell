@@ -1,12 +1,14 @@
 "use client";
 import { ButtonLink } from "@/components/base/buttons/button";
+
 import { Chip } from "@/components/base/badges/chip";
 import {
   RiAddLine,
   RiLink,
   RiWhatsappLine,
-  RiExternalLinkLine,
   RiEditLine,
+  RiEyeLine,
+  RiExternalLinkLine,
   RiMegaphoneLine,
 } from "@remixicon/react";
 import { Textarea } from "@/components/base/textarea/textarea";
@@ -25,6 +27,7 @@ import { familyDraft } from "@/lib/family-notice";
 import { day, type Notice, type Workspace } from "@/lib/model";
 import { Button, Field, Modal } from "./ui";
 import type { Run } from "./Forms";
+import { NoticeMessage } from "./NoticeMessage";
 export function Notices({
   w,
   run,
@@ -36,6 +39,8 @@ export function Notices({
 }) {
   const [n, set] = useState<Notice>(),
     [copied, copy] = useState(""),
+    [preview, setPreview] = useState(false),
+    [filter, setFilter] = useState("all"),
     [language, setLanguage] = useState<NoticeLanguage>("en");
   const current = applied(w);
   const changes = current
@@ -62,6 +67,7 @@ export function Notices({
 
   function edit(draft: Notice) {
     setLanguage("en");
+    setPreview(false);
     set({ ...draft, urdu: undefined, translations: noticeTranslations(draft) });
   }
 
@@ -83,14 +89,35 @@ export function Notices({
     (lang) => translations[lang],
   );
 
+  const visibleNotices = w.notices.filter(
+    (notice) =>
+      filter === "all" ||
+      (filter === "published" ? notice.published : !notice.published),
+  );
+
   return (
     <>
-      <div className="row spread wrap">
-        <p>
-          {changes.length} approved{" "}
-          {changes.length === 1 ? "change" : "changes"} for{" "}
-          {day(date).toFormat("cccc, d LLL yyyy")}
-        </p>
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-separator-border bg-accent-50 p-4 sm:p-5">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-background-primary-default text-accent-600">
+            <RiMegaphoneLine className="size-5" aria-hidden />
+          </span>
+          <div>
+            <h2 className="text-title-3-semibold">Update families</h2>
+            {changes.length > 0 && (
+              <p className="text-body-2-regular text-text-secondary">
+                {changes.length} approved{" "}
+                {changes.length === 1 ? "change" : "changes"} for{" "}
+                {day(date).toFormat("cccc, d LLL yyyy")}
+              </p>
+            )}
+            {!changes.length && (
+              <p className="text-body-2-regular text-text-secondary">
+                No changes for this day. Approve a change in Review first.
+              </p>
+            )}
+          </div>
+        </div>
         <Button
           leadingIcon={RiAddLine}
           disabled={!changes.length}
@@ -99,36 +126,51 @@ export function Notices({
         >
           Create notice
         </Button>
-      </div>
-      {!changes.length && (
-        <section className="panel items-center text-center">
-          <RiMegaphoneLine
-            className="size-8 text-foreground-icon-secondary"
-            aria-hidden
-          />
-          <h2>No changes for this day</h2>
-          <p>Approve a change in Review first.</p>
-        </section>
+      </section>
+      {w.notices.length > 0 && (
+        <div className="row spread wrap">
+          <h2>Notice history</h2>
+          <Select
+            aria-label="Notice status"
+            selectedKey={filter}
+            onSelectionChange={(key) => {
+              if (key) setFilter(String(key));
+            }}
+          >
+            <SelectItem id="all">All notices</SelectItem>
+            <SelectItem id="published">Published</SelectItem>
+            <SelectItem id="draft">Drafts</SelectItem>
+          </Select>
+        </div>
       )}
-      {w.notices.length > 0 && <h2>All notices</h2>}
-      {w.notices.map((v) => {
+      {w.notices.length > 0 && !visibleNotices.length && (
+        <p className="text-body-2-regular text-text-secondary">
+          No notices with this status.
+        </p>
+      )}
+      {visibleNotices.map((v) => {
         const outdated = outdatedNotice(v, current);
         const link = location.origin + "/notice/" + v.id;
         const languages = translationLanguages.filter(
           (lang) => noticeTranslations(v)[lang],
         );
         return (
-          <section className="panel" key={v.id}>
-            <div className="row">
+          <section className="panel min-w-0" key={v.id}>
+            <div className="row wrap">
               <Chip color={v.published ? "lime" : "neutral"}>
                 {v.published ? "Published" : "Draft"}
               </Chip>
-              <small>{v.date}</small>
+              <time
+                className="text-caption-1-regular text-text-secondary"
+                dateTime={v.date}
+              >
+                {day(v.date).toFormat("d LLL yyyy")}
+              </time>
               {languages.length > 0 && (
                 <Chip color="blue">{languages.length + 1} languages</Chip>
               )}
             </div>
-            <h2>{v.title}</h2>
+            <h3 className="wrap-anywhere text-headline-medium">{v.title}</h3>
             {outdated && (
               <p className="error">
                 The schedule has changed.{" "}
@@ -141,7 +183,9 @@ export function Notices({
               <summary className="cursor-pointer text-body-2-medium text-text-secondary">
                 Read message
               </summary>
-              <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{v.body}</p>
+              <div className="pt-3">
+                <NoticeMessage body={v.body} language="en" />
+              </div>
             </details>
             <div className="flex flex-wrap items-center gap-2 border-t border-separator-border pt-4">
               {v.published ? (
@@ -239,6 +283,18 @@ export function Notices({
       })}
       {n && draftMessage && (
         <Modal close={() => set(undefined)} title="Parent notice">
+          <div className="row spread wrap">
+            <p className="text-body-2-regular text-text-secondary">
+              {day(n.date).toFormat("cccc, d LLL yyyy")}
+            </p>
+            <Button
+              leadingIcon={preview ? RiEditLine : RiEyeLine}
+              size="small"
+              onClick={() => setPreview(!preview)}
+            >
+              {preview ? "Back to editor" : "Preview notice"}
+            </Button>
+          </div>
           <div className="row wrap bottom">
             <Select
               label="Editing language"
@@ -278,71 +334,86 @@ export function Notices({
               </Select>
             )}
           </div>
-          <Field
-            label={language === "en" ? "Title" : "Translated title"}
-            dir={noticeLanguages[language].dir}
-            lang={language}
-            maxLength={130}
-            value={draftMessage.title}
-            onChange={(e) => {
-              const title = e.target.value;
-              set(
-                language === "en"
-                  ? { ...n, title }
-                  : {
-                      ...n,
-                      translations: {
-                        ...translations,
-                        [language]: { ...draftMessage, title },
-                      },
-                    },
-              );
-            }}
-          />
-          <div
-            className="noticeMessageEditor"
-            dir={noticeLanguages[language].dir}
-            lang={language}
-          >
-            <Textarea
-              label={
-                language === "en"
-                  ? "Public message and parent instructions"
-                  : "Translated message"
-              }
-              rows={7}
-              maxLength={5000}
-              value={draftMessage.body}
-              onChange={(body) => {
-                set(
-                  language === "en"
-                    ? { ...n, body }
-                    : {
-                        ...n,
-                        translations: {
-                          ...translations,
-                          [language]: { ...draftMessage, body },
-                        },
-                      },
-                );
-              }}
-            />
-          </div>
-          {language !== "en" && (
-            <Button
-              onClick={() => {
-                const remaining = { ...translations };
-                delete remaining[language];
-                set({ ...n, translations: remaining });
-                setLanguage("en");
-              }}
+          {preview ? (
+            <section
+              lang={language}
+              dir={noticeLanguages[language].dir}
+              className="grid gap-3 rounded-2xl border border-separator-border p-4"
             >
-              Remove translation
-            </Button>
+              <h3 className="wrap-anywhere text-title-3-semibold">
+                {draftMessage.title}
+              </h3>
+              <NoticeMessage body={draftMessage.body} language={language} />
+            </section>
+          ) : (
+            <>
+              <Field
+                label={language === "en" ? "Title" : "Translated title"}
+                dir={noticeLanguages[language].dir}
+                lang={language}
+                maxLength={130}
+                value={draftMessage.title}
+                onChange={(e) => {
+                  const title = e.target.value;
+                  set(
+                    language === "en"
+                      ? { ...n, title }
+                      : {
+                          ...n,
+                          translations: {
+                            ...translations,
+                            [language]: { ...draftMessage, title },
+                          },
+                        },
+                  );
+                }}
+              />
+              <div
+                className="noticeMessageEditor"
+                dir={noticeLanguages[language].dir}
+                lang={language}
+              >
+                <Textarea
+                  label={
+                    language === "en"
+                      ? "Public message and parent instructions"
+                      : "Translated message"
+                  }
+                  rows={7}
+                  maxLength={5000}
+                  value={draftMessage.body}
+                  onChange={(body) => {
+                    set(
+                      language === "en"
+                        ? { ...n, body }
+                        : {
+                            ...n,
+                            translations: {
+                              ...translations,
+                              [language]: { ...draftMessage, body },
+                            },
+                          },
+                    );
+                  }}
+                />
+              </div>
+              {language !== "en" && (
+                <Button
+                  onClick={() => {
+                    const remaining = { ...translations };
+                    delete remaining[language];
+                    set({ ...n, translations: remaining });
+                    setLanguage("en");
+                  }}
+                >
+                  Remove translation
+                </Button>
+              )}
+            </>
           )}
-          <p>
-            Review each language before publishing. Remove private information
-            and check times, names and room labels.
+          <p className="text-caption-1-regular text-text-secondary">
+            Check times, room names and each translation before sharing with
+            families.
           </p>
           <Button
             variant="primary"

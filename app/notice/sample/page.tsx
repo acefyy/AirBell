@@ -1,5 +1,4 @@
 import { PublicNotice } from "@/components/FamilyNotice";
-import { FlightLink } from "@/components/PageFlight";
 import { approveDay, previewDay } from "@/lib/day-plan";
 import { applied } from "@/lib/engine";
 import { familyDraft, noticeForecast } from "@/lib/family-notice";
@@ -49,22 +48,10 @@ export default async function SampleNoticePage({
   searchParams: Promise<{ lang?: string }>;
 }) {
   return (
-    <>
-      <nav
-        aria-label="Sample notice"
-        className="mx-auto flex w-full max-w-[720px] flex-wrap items-center justify-between gap-3 px-4 pt-6 print:hidden"
-      >
-        <FlightLink className="link" href="/">
-          Back to AirBell
-        </FlightLink>
-        <FlightLink className="link" href="/planner?demo=respiratory">
-          Try the respiratory demo
-        </FlightLink>
-      </nav>
-      <PublicNotice
-        n={sampleNotice()}
-        language={noticeLanguage((await searchParams).lang)}
-      />
-    </>
+    <PublicNotice
+      sample
+      n={sampleNotice()}
+      language={noticeLanguage((await searchParams).lang)}
+    />
   );
 }

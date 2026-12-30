@@ -1,0 +1,39 @@
+.noticeMessage {
+  display: grid;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.noticeMessage h2 {
+  color: var(--color-text-primary);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.noticeChanges ul {
+  list-style: none;
+  margin-block-start: 0.625rem;
+  border: 1px solid var(--color-separator-border);
+  border-radius: 0.875rem;
+}
+.noticeChanges li {
+  padding: 0.75rem 1rem;
+  border-inline-start: 3px solid var(--color-accent-500);
+  line-height: 1.6;
+}
+.noticeChanges li:first-child {
+  border-start-start-radius: 0.875rem;
+}
+.noticeChanges li:last-child {
+  border-end-start-radius: 0.875rem;
+}
+.noticeChanges li + li {
+  border-block-start: 1px solid var(--color-separator-border);
+}
+.noticeInstructions {
+  border-radius: 0.875rem;
+  background: var(--color-accent-50);
+  padding: 0.875rem 1rem;
+}
+.noticeInstructions p {
+  margin-block-start: 0.25rem;
+}
