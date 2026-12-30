@@ -1,7 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { approveDay, bestWindow, previewDay } from "../lib/day-plan";
-import { applied, impact, undo, conflict, outdatedNotice } from "../lib/engine";
+import {
+  noticeOutcomes,
+  applied,
+  impact,
+  undo,
+  conflict,
+  outdatedNotice,
+} from "../lib/engine";
 import { seed, on, shift, type Notice } from "../lib/model";
 import { example } from "../lib/forecast";
 import { authorize } from "../lib/access";
@@ -45,6 +52,17 @@ test("coordinated changes share the calendar, preserve series and undo individua
     decisions: w.history.map((h) => h.id),
   };
   assert.equal(outdatedNotice(notice, applied(w)), false);
+  const change = w.history[0];
+  change.outcome = { status: "completed", at: Date.now(), indoorChecked: true };
+  assert.equal(outdatedNotice(notice, applied(w)), false);
+  change.outcome.status = "cancelled";
+  assert.equal(outdatedNotice(notice, applied(w)), true);
+  notice.outcomes = noticeOutcomes(applied(w));
+  assert.equal(outdatedNotice(notice, applied(w)), false);
+  change.outcome.status = "changed";
+  assert.equal(outdatedNotice(notice, applied(w)), true);
+  delete change.outcome;
+  assert.equal(outdatedNotice(notice, applied(w)), true);
   undo(w, w.history.find((h) => h.before.id === pe.id)!.id);
   assert.equal(outdatedNotice(notice, applied(w)), true);
   assert.deepEqual(impact(w, f, date).totals, [95, 45]);

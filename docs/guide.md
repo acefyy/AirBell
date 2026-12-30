@@ -24,13 +24,13 @@ Teachers can edit schedules and review changes. Administrators also manage schoo
 
 The optional CSV column `cohort` corresponds to **Class or group**. Give each class, staff member and room a consistent name. For a move into an occupied interval, both activities must have distinct known classes and staff. Matching activity names or matching assigned spaces still block the move. The general time finder has no class context and uses entirely free intervals.
 
-Use **Impact** to compare weeks or calendar months. The latest active approval on each day supplies its original model run and school policy for both versions of the timetable. Other days use the current forecast. A school can mark a change as carried out, changed or cancelled, and clear an entry by selecting Unconfirmed. These records do not update family notices. Review any public notice separately.
+Use **Impact** to compare weeks or calendar months. The latest active approval on each day supplies its original model run and school policy for both versions of the timetable. Other days use the current forecast. A school can mark a change as carried out, changed or cancelled, and clear an entry by selecting Unconfirmed. Changed and cancelled results flag linked notices for review. Administrators review and publish the revised message separately.
 
 The **Prevention** timeline keeps the first available school-hours forecast peak saved for each day. Missing peaks remain unknown until a covered save. Responsibility is a role assignment within the workspace and sends no message. Follow school procedures independently. See the [field review guide](pilot.md).
 
 Choose **Extra precautions** on the timetable to see activities marked for extra precautions. The day plan counts retained time only for selected indoor moves and reschedules. The Impact page shows approved changes with the review policy used for each respiratory activity.
 
-Use **Settings → Schedule** to set an optional capacity and one unavailable date per indoor alternative. Enter group size including staff in the activity editor or the optional `groupSize` CSV column. When a room has a capacity, suggested moves require a known group size that fits. These checks apply to recommendations. Staff verify room conditions and manual bookings.
+Use **Settings → Schedule** to set an optional capacity and multiple unavailable dates and recurring full weekdays per indoor alternative. Enter group size including staff in the activity editor or the optional `groupSize` CSV column. When a room has a capacity, suggested moves require a known group size that fits. These checks apply to recommendations. Staff verify room conditions and manual bookings.
 
 For weekly activities, select **Only** followed by the date to edit or cancel one occurrence. A saved exception becomes an independent activity. Leaving the box clear edits the series.
 
@@ -44,7 +44,7 @@ AirBell supports asthma flare-up prevention and response to reported symptoms. A
 
 The **Daily brief** includes approved changes and pending reviews. Print it or download a calendar snapshot. Calendar times are converted to UTC and pending activities are marked tentative. The exports omit assigned staff and private notes. Review names and locations before sharing, and export again after changes.
 
-**Notices** drafts a message from the selected day's approved changes. Notices start in English. Use **Add translation** to add Spanish, French, Arabic or Urdu, then review and edit the translated message. Families can switch between published languages on the same link. Notices include the forecast source and the review threshold used for each activity. Check the text for private information. Publishing makes it readable by anyone with the link. If an approval changes, AirBell warns the administrator. The public link stays active with an outdated notice warning until the administrator chooses **Unpublish**. New approvals for a notice’s day also trigger the warning.
+**Notices** drafts a message from the selected day's approved changes. Notices start in English. Use **Add translation** to add Spanish, French, Arabic or Urdu, then review and edit the translated message. Families can switch between published languages on the same link. Notices include the forecast source and the review threshold used for each activity. Check the text for private information. Publishing makes it readable by anyone with the link. If an approval changes, AirBell warns the administrator. The public link stays active with an outdated notice warning. Use **Needs review** to see the changes. **Update notice** regenerates the message and selected translations, replacing custom edits. Review the text and choose **Publish update** to keep the same link. If no approvals remain, choose **Unpublish**. New approvals for a notice’s day also trigger the warning.
 
 ## Configuration
 

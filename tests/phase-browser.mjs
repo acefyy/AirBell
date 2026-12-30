@@ -3,8 +3,9 @@ import { chromium } from "playwright";
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || "chrome",
 });
+const desktop = process.env.AIRBELL_DESKTOP === "1";
 const p = await browser.newPage({
-  viewport: { width: 390, height: 844 },
+  viewport: desktop ? { width: 1440, height: 900 } : { width: 390, height: 844 },
   reducedMotion: "reduce",
 });
 p.setDefaultTimeout(18000);
@@ -41,9 +42,52 @@ try {
   await fit();
   console.log("Learning passed");
   await p.goto(base + "/planner?demo");
+  if (!desktop) await click("Menu");
+  await click("Settings");
+  const settings = p.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Schedule", exact: true }).click();
+  const gym = settings.getByRole("grid", { name: "Weekly blocks for Gym" });
+  await gym.getByRole("row", { name: "Tue" }).click();
+  for (const day of ["15", "16"]) {
+    await click("Gym unavailable on");
+    await p.getByRole("dialog", { name: "Gym unavailable on" }).getByRole("gridcell").filter({ hasText: new RegExp("^" + day + "$") }).click();
+    await click("Apply");
+  }
+  await click("Save settings");
+  await see("Settings saved.");
+  await click("Close settings");
+  await p.reload();
+  if (!desktop) await click("Menu");
+  await click("Settings");
+  await settings.getByRole("button", { name: "Schedule", exact: true }).click();
+  await settings.getByRole("button", { name: "Clear unavailable date for Gym" }).waitFor();
+  await settings.getByRole("button", { name: /^Remove .* for Gym$/ }).waitFor();
+  assert.equal(await gym.getByRole("row", { name: "Tue" }).getAttribute("aria-selected"), "true");
+  await click("Close settings");
+  console.log("Room blocks saved and restored");
   await click("Preview day plan");
   await click("Approve 3 changes");
-  await click("View impact");
+  await see("All reviews complete");
+  await p.evaluate(() => { window.print = () => { window.printed = true; }; });
+  await click("Print daily brief");
+  await p.waitForFunction(() => window.printed);
+  if (desktop) await click("Overview");
+  else {
+    await click("Menu");
+    await p.getByRole("dialog").getByRole("button", { name: "Overview" }).click();
+  }
+  await click("Prepare family notice");
+  await click("Create notice");
+  await click("Save draft");
+  p.on("dialog", d => d.accept());
+  await click("Publish");
+  const link = p.getByRole("link", { name: "View notice" });
+  const url = await link.getAttribute("href");
+  if (desktop) await click("Impact");
+  else {
+    await click("Menu");
+    await p.getByRole("dialog").getByRole("button", { name: "Impact" }).click();
+  }
   await see("Lahore · historical replay");
   await click("Heavy smog");
   await see("155 → 155 flagged outdoor minutes");
@@ -64,7 +108,21 @@ try {
   await see("Outdoor activities");
   await click("View impact");
   await see("1 / 3 approved");
-  console.log("Replay, monthly coverage and saved result passed");
+  await click("Cancelled");
+  await see("1 cancelled");
+  await click("Parent notices");
+  await see("Needs review.");
+  await click("Update notice");
+  await click("Publish update");
+  await click("Copy link");
+  assert.equal(await link.getAttribute("href"), url);
+  const family = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await family.goto(url);
+  await family.getByText("Cancelled", { exact: false }).first().waitFor();
+  assert.equal(await family.getByText("This notice may be outdated.", { exact: false }).count(), 0);
+  await family.close();
+  await fit();
+  console.log("Replay, monthly coverage, printing and revised family notice passed");
   await p.goto(base + "/planner?demo=respiratory");
   await click("Open prevention workflow");
   await p.getByLabel("School attendance (optional)").fill("200");

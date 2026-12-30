@@ -145,6 +145,18 @@ test("room limits apply before suggesting a move and during approval", () => {
     plan({ ...event, groupSize: 25 }, w, f).after?.room,
     "Main hall",
   );
+  const rule = w.school.roomLimits[0];
+  rule.extraDates = ["2026-12-30", date];
+  assert.match(plan({ ...event, groupSize: 25 }, w, f).reason, /unavailable/);
+  rule.extraDates = [];
+  rule.blockedWeekdays = [2];
+  assert.equal(
+    plan({ ...event, groupSize: 25 }, w, f).after?.room,
+    "Main hall",
+  );
+  rule.blockedWeekdays = [1, 2];
+  assert.match(plan({ ...event, groupSize: 25 }, w, f).reason, /unavailable/);
+  rule.blockedWeekdays = [];
   w.school.roomLimits[0].unavailable = date;
   assert.match(plan({ ...event, groupSize: 25 }, w, f).reason, /unavailable/);
 });

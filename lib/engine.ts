@@ -246,7 +246,11 @@ export function plan(a: Activity, w: Workspace, f: Forecast) {
   ) {
     const inside = { ...base, outdoor: false, room: a.alternative };
     const limit = s.roomLimits?.find((rule) => rule.room === a.alternative);
-    if (limit?.unavailable === a.date)
+    if (
+      limit?.unavailable === a.date ||
+      limit?.extraDates?.includes(a.date) ||
+      limit?.blockedWeekdays?.includes(day(a.date).weekday)
+    )
       why += a.alternative + " is unavailable on this date. ";
     else if (limit?.capacity && !a.groupSize)
       why += "Enter group size to check capacity in " + a.alternative + ". ";
@@ -353,13 +357,24 @@ export function applied(w: Workspace): Decision[] {
       : { ...h, before: first.before, original: first.original };
   });
 }
+export function noticeOutcomes(changes: Decision[]) {
+  const outcomes: NonNullable<Notice["outcomes"]> = {};
+  for (const h of changes) {
+    const status = h.outcome?.status;
+    if (status === "changed" || status === "cancelled") outcomes[h.id] = status;
+  }
+  return outcomes;
+}
 export function outdatedNotice(
-  n: Pick<Notice, "decisions">,
+  n: Pick<Notice, "decisions" | "outcomes">,
   current: Decision[],
 ) {
   const ids = new Set(n.decisions || []);
   const referenced = current.filter((h) => ids.has(h.id));
   if (!ids.size || referenced.length !== ids.size) return true;
+  const outcomes = noticeOutcomes(referenced);
+  if (referenced.some((h) => outcomes[h.id] !== n.outcomes?.[h.id]))
+    return true;
   const dates = new Set(referenced.map((h) => h.before.date));
   return current.some((h) => dates.has(h.before.date) && !ids.has(h.id));
 }

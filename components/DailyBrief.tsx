@@ -14,7 +14,7 @@ import { Chip } from "@/components/base/badges/chip";
 import { day, type Workspace, type Forecast } from "@/lib/model";
 import { briefRows, calendarFile } from "@/lib/brief";
 import { impact, source, summary, reviewThreshold } from "@/lib/engine";
-import { useState } from "react";
+import { useState, useEffect, type RefObject } from "react";
 import { Modal } from "./ui";
 import { morningBrief } from "@/lib/digest";
 import { DateTime } from "luxon";
@@ -27,12 +27,14 @@ export function DailyBrief({
   review,
   digest,
   admin = false,
+  printBriefRef,
 }: {
   w: Workspace;
   f: Forecast;
   date: string;
   version: number;
   admin?: boolean;
+  printBriefRef: RefObject<boolean>;
   digest?: {
     enabled: boolean;
     busy: boolean;
@@ -40,6 +42,11 @@ export function DailyBrief({
   };
   review: (d: string) => void;
 }) {
+  useEffect(() => {
+    if (!printBriefRef.current) return;
+    printBriefRef.current = false;
+    window.print();
+  }, [printBriefRef]);
   const [preview, setPreview] = useState(false);
   const rows = briefRows(w, f, date);
   const approved = rows.filter((r) => r.change).length;

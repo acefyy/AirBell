@@ -19,6 +19,7 @@ import {
   undo,
   applied,
   outdatedNotice,
+  noticeOutcomes,
 } from "@/lib/engine";
 import {
   noticeTranslationSchema,
@@ -72,6 +73,8 @@ const command = z.discriminatedUnion("op", [
   }),
   z.object({
     op: z.literal("draft"),
+    replacePublished: z.boolean().optional(),
+    outcomes: z.record(id, z.enum(["changed", "cancelled"])).optional(),
     id,
     decisions: z.array(id).min(1).max(500),
     title: z.string().trim().min(1).max(130),
@@ -250,13 +253,15 @@ export async function POST(r: Request) {
       if (c.op === "draft") {
         const current = applied(w);
         const selected = current.filter((h) => c.decisions.includes(h.id));
+        const previous = w.notices.find((n) => n.id === c.id);
         if (
           new Set(selected.map((h) => h.before.date)).size !== 1 ||
           outdatedNotice(c, current) ||
-          w.notices.some((n) => n.id === c.id && n.published)
+          Boolean(previous?.published) !== Boolean(c.replacePublished) ||
+          (previous?.published && previous.date !== selected[0].before.date)
         )
           throw Error(
-            "Use all approved changes for one day and an unpublished draft.",
+            "Check the current approvals and notice status before saving.",
           );
         w.notices = w.notices.filter((n) => n.id !== c.id);
         w.notices.unshift({
@@ -266,7 +271,8 @@ export async function POST(r: Request) {
           translations: c.translations ?? (c.urdu ? { ur: c.urdu } : undefined),
           forecast: noticeForecast(selected),
           decisions: c.decisions,
-          published: false,
+          outcomes: noticeOutcomes(selected),
+          published: Boolean(c.replacePublished),
           school: w.school.name,
           date: selected[0].before.date,
           demo: w.demo,
@@ -293,8 +299,23 @@ export async function POST(r: Request) {
           await tx.insert(publications).values({
             id: notice.id,
             school,
-            content: { ...notice, decisions: undefined },
+            content: { ...notice, decisions: undefined, outcomes: undefined },
           });
+        if (c.op === "draft" && c.replacePublished && notice) {
+          const updatedNotice = await tx
+            .update(publications)
+            .set({
+              content: { ...notice, decisions: undefined, outcomes: undefined },
+            })
+            .where(
+              and(
+                eq(publications.id, notice.id),
+                eq(publications.school, school),
+              ),
+            )
+            .returning();
+          if (!updatedNotice.length) throw Error("Public notice unavailable.");
+        }
         if (c.op === "withdraw")
           await tx
             .delete(publications)

@@ -107,10 +107,34 @@ export function familyDraft(
   const settings = noticeLanguages[lang];
   const when = day(date).setLocale(settings.locale).toFormat("d LLL yyyy");
   const t = templates[lang];
-  const lines = changes.flatMap(({ before, after }) => {
+  const results = {
+    en: {
+      cancelled: "Cancelled",
+      changed: "Plan changed. Contact the school for details.",
+    },
+    es: {
+      cancelled: "Cancelada",
+      changed: "Cambio de plan. Consulte a la escuela.",
+    },
+    fr: {
+      cancelled: "Annulée",
+      changed: "Programme modifié. Contactez l’école.",
+    },
+    ar: {
+      cancelled: "تم الإلغاء",
+      changed: "تغيّرت الخطة. تواصلوا مع المدرسة للتفاصيل.",
+    },
+    ur: {
+      cancelled: "منسوخ",
+      changed: "منصوبہ بدل گیا ہے۔ تفصیلات کے لیے اسکول سے رابطہ کریں۔",
+    },
+  };
+  const lines = changes.flatMap(({ before, after, outcome }) => {
     if (!after) return [];
     const name =
       lang === "ur" && before.nameUrdu ? before.nameUrdu : before.name;
+    if (outcome && outcome.status !== "completed")
+      return [name + " · " + results[lang][outcome.status]];
     const room =
       demo && lang === "ur"
         ? demoRoomsUrdu[after.room] || after.room

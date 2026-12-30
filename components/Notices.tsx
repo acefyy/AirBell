@@ -13,7 +13,7 @@ import {
 } from "@remixicon/react";
 import { Textarea } from "@/components/base/textarea/textarea";
 import { useState } from "react";
-import { applied, outdatedNotice } from "@/lib/engine";
+import { applied, outdatedNotice, noticeOutcomes } from "@/lib/engine";
 import { Select, SelectItem } from "@/components/base/select/select";
 import {
   noticeLanguages,
@@ -71,8 +71,30 @@ export function Notices({
     set({ ...draft, urdu: undefined, translations: noticeTranslations(draft) });
   }
 
+  function refresh(previous: Notice) {
+    const linked = current
+      .filter((h) => h.before.date === previous.date)
+      .sort((a, b) => a.before.start.localeCompare(b.before.start));
+    const translations = Object.fromEntries(
+      translationLanguages
+        .filter((lang) => noticeTranslations(previous)[lang])
+        .map((lang) => [
+          lang,
+          familyDraft(linked, previous.date, w.demo, lang),
+        ]),
+    );
+    edit({
+      ...previous,
+      ...familyDraft(linked, previous.date, w.demo),
+      translations,
+      decisions: linked.map((h) => h.id),
+      outcomes: noticeOutcomes(linked),
+    });
+  }
+
   function create() {
     edit({
+      outcomes: noticeOutcomes(changes),
       decisions: changes.map((h) => h.id),
       ...familyDraft(changes, date, w.demo),
       date,
@@ -89,10 +111,15 @@ export function Notices({
     (lang) => translations[lang],
   );
 
+  const needsReview = w.notices.filter((v) => outdatedNotice(v, current));
   const visibleNotices = w.notices.filter(
     (notice) =>
       filter === "all" ||
-      (filter === "published" ? notice.published : !notice.published),
+      (filter === "review"
+        ? needsReview.includes(notice)
+        : filter === "published"
+          ? notice.published
+          : !notice.published),
   );
 
   return (
@@ -137,6 +164,9 @@ export function Notices({
               if (key) setFilter(String(key));
             }}
           >
+            <SelectItem id="review">
+              Needs review ({needsReview.length})
+            </SelectItem>
             <SelectItem id="all">All notices</SelectItem>
             <SelectItem id="published">Published</SelectItem>
             <SelectItem id="draft">Drafts</SelectItem>
@@ -150,6 +180,12 @@ export function Notices({
       )}
       {visibleNotices.map((v) => {
         const outdated = outdatedNotice(v, current);
+        const linked = current.filter((h) => h.before.date === v.date);
+        const outcomes = noticeOutcomes(linked);
+        const removed = w.history.filter(
+          (h) =>
+            v.decisions?.includes(h.id) && !linked.some((c) => c.id === h.id),
+        );
         const link = location.origin + "/notice/" + v.id;
         const languages = translationLanguages.filter(
           (lang) => noticeTranslations(v)[lang],
@@ -172,12 +208,48 @@ export function Notices({
             </div>
             <h3 className="wrap-anywhere text-headline-medium">{v.title}</h3>
             {outdated && (
-              <p className="error">
-                The schedule has changed.{" "}
-                {v.published
-                  ? "This link is still public. Unpublish it before sharing an updated notice."
-                  : "Create a fresh draft from the current schedule."}
-              </p>
+              <div className="flex flex-col gap-2 wrap-anywhere">
+                <p className="error">
+                  Needs review. {v.published && "This link is still public."}
+                </p>
+                <ul className="text-body-2-regular">
+                  {removed.map((h) => (
+                    <li key={h.id}>
+                      {h.before.name} · Approval no longer applies
+                    </li>
+                  ))}
+                  {linked.map((h) => {
+                    const added = !v.decisions?.includes(h.id);
+                    if (!added && outcomes[h.id] === v.outcomes?.[h.id])
+                      return null;
+                    return (
+                      <li key={h.id}>
+                        {h.before.name} · {added && "New approval · "}
+                        {outcomes[h.id] ??
+                          (added ? h.action : "Result updated")}
+                        {h.after &&
+                          !outcomes[h.id] &&
+                          " · " +
+                            h.after.start +
+                            "–" +
+                            h.after.end +
+                            " " +
+                            h.after.room}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {linked.length ? (
+                  <Button variant="primary" onClick={() => refresh(v)}>
+                    {v.published ? "Update notice" : "Refresh draft"}
+                  </Button>
+                ) : (
+                  <p>
+                    No approvals remain for this day.{" "}
+                    {v.published && "Unpublish this notice."}
+                  </p>
+                )}
+              </div>
             )}
             <details>
               <summary className="cursor-pointer text-body-2-medium text-text-secondary">
@@ -283,6 +355,12 @@ export function Notices({
       })}
       {n && draftMessage && (
         <Modal close={() => set(undefined)} title="Parent notice">
+          {n.published && (
+            <p className="text-body-2-regular">
+              Review the regenerated text and translations. Publishing replaces
+              the message at the same link, including previous custom edits.
+            </p>
+          )}
           <div className="row spread wrap">
             <p className="text-body-2-regular text-text-secondary">
               {day(n.date).toFormat("cccc, d LLL yyyy")}
@@ -425,10 +503,20 @@ export function Notices({
               )
             }
             onClick={async () => {
-              if (await run({ op: "draft", ...n })) set(undefined);
+              if (
+                n.published &&
+                !confirm(
+                  "Replace the public message at the same link in all selected languages?",
+                )
+              )
+                return;
+              if (
+                await run({ op: "draft", ...n, replacePublished: n.published })
+              )
+                set(undefined);
             }}
           >
-            Save draft
+            {n.published ? "Publish update" : "Save draft"}
           </Button>
         </Modal>
       )}

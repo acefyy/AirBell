@@ -136,7 +136,7 @@ try {
     await p.getByLabel("Latitude", { exact: true }).inputValue(),
     "31.55",
   );
-  await p.getByRole("row", { name: "Sat" }).click();
+  await p.getByRole("grid", { name: "Teaching days" }).getByRole("row", { name: "Sat" }).click();
   await fill("Indoor spaces (optional)", "Gym");
   await fill("Gym capacity", "30");
   await click("Gym unavailable on");
@@ -146,6 +146,10 @@ try {
   await p
     .getByRole("button", { name: "Clear unavailable date for Gym" })
     .waitFor();
+  await click("Gym unavailable on");
+  await calendar.getByRole("gridcell").filter({ hasText: /^16$/ }).click();
+  await click("Apply");
+  await p.getByRole("grid", { name: "Weekly blocks for Gym" }).getByRole("row", { name: "Tue" }).click();
   const saving = p.waitForResponse(
     (r) =>
       r.url().endsWith("/api/workspace") &&
@@ -160,6 +164,8 @@ try {
   assert.ok(w.school.days.includes(6));
   assert.equal(w.school.roomLimits[0].capacity, 30);
   assert.match(w.school.roomLimits[0].unavailable, /-15$/);
+  assert.match(w.school.roomLimits[0].extraDates[0], /-16$/);
+  assert.deepEqual(w.school.roomLimits[0].blockedWeekdays, [2]);
   console.log(
     "Mobile signup, verification, sign-in, recovery, and school setup passed",
   );

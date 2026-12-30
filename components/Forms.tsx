@@ -1,6 +1,5 @@
 "use client";
 import { ButtonLink } from "@/components/base/buttons/button";
-import { parseDate } from "@internationalized/date";
 import { DatePicker } from "@/components/base/date-picker/date-picker";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Tag, TagGroup } from "@/components/base/tag-group/tag-group";
@@ -447,7 +446,11 @@ export function Settings({
     set({
       ...s,
       roomLimits: [...rules.filter((r) => r.room !== room), rule].filter(
-        (r) => r.capacity || r.unavailable,
+        (r) =>
+          r.capacity ||
+          r.unavailable ||
+          r.extraDates?.length ||
+          r.blockedWeekdays?.length,
       ),
     });
   }
@@ -706,7 +709,8 @@ export function Settings({
                   <legend>Indoor alternatives</legend>
                   <p className="text-body-2-regular mb-3">
                     For suggested moves, a room with a capacity requires a group
-                    size. Mark a date when staff cannot use the room.
+                    size. Block specific dates or full weekdays when the room is
+                    booked.
                   </p>
                   {roomNames.map((room) => {
                     const rule = s.roomLimits?.find((r) => r.room === room);
@@ -737,22 +741,32 @@ export function Settings({
                           />
                           <div className="flex min-w-0 flex-col gap-1.5">
                             <span className="text-body-medium text-text-primary">
-                              Unavailable on (optional)
+                              Unavailable dates
                             </span>
                             <div className="flex flex-wrap items-center gap-2">
                               <DatePicker
                                 aria-label={room + " unavailable on"}
-                                isDisabled={busy}
-                                isModal
-                                value={
-                                  rule?.unavailable
-                                    ? parseDate(rule.unavailable)
-                                    : null
+                                isDisabled={
+                                  busy || rule?.extraDates?.length === 365
                                 }
+                                isModal
+                                value={null}
                                 onChange={(date) =>
-                                  updateRoom(room, {
-                                    unavailable: date?.toString(),
-                                  })
+                                  date &&
+                                  date.toString() !== rule?.unavailable &&
+                                  updateRoom(
+                                    room,
+                                    rule?.unavailable
+                                      ? {
+                                          extraDates: [
+                                            ...new Set([
+                                              ...(rule.extraDates ?? []),
+                                              date.toString(),
+                                            ]),
+                                          ].sort(),
+                                        }
+                                      : { unavailable: date.toString() },
+                                  )
                                 }
                               />
                               {rule?.unavailable && (
@@ -764,15 +778,62 @@ export function Settings({
                                     "Clear unavailable date for " + room
                                   }
                                   onClick={() =>
-                                    updateRoom(room, { unavailable: undefined })
+                                    updateRoom(room, {
+                                      unavailable: rule.extraDates?.[0],
+                                      extraDates: rule.extraDates?.slice(1),
+                                    })
                                   }
                                 >
-                                  Clear
+                                  {day(rule.unavailable).toFormat("d LLL yyyy")}{" "}
+                                  ×
                                 </Button>
                               )}
+                              {rule?.extraDates?.map((date) => (
+                                <Button
+                                  key={date}
+                                  size="small"
+                                  variant="ghost"
+                                  disabled={busy}
+                                  aria-label={"Remove " + date + " for " + room}
+                                  onClick={() =>
+                                    updateRoom(room, {
+                                      extraDates: rule.extraDates?.filter(
+                                        (d) => d !== date,
+                                      ),
+                                    })
+                                  }
+                                >
+                                  {day(date).toFormat("d LLL yyyy")} ×
+                                </Button>
+                              ))}
                             </div>
                           </div>
                         </div>
+                        <TagGroup
+                          label={"Weekly blocks for " + room}
+                          selectionMode="multiple"
+                          disabledKeys={busy ? weekdays : undefined}
+                          selectedKeys={
+                            rule?.blockedWeekdays?.map(
+                              (d) => weekdays[d - 1],
+                            ) ?? []
+                          }
+                          onSelectionChange={(keys) =>
+                            updateRoom(room, {
+                              blockedWeekdays: weekdays.flatMap((label, i) =>
+                                keys === "all" || keys.has(label)
+                                  ? [i + 1]
+                                  : [],
+                              ),
+                            })
+                          }
+                        >
+                          {weekdays.map((label) => (
+                            <Tag id={label} key={label}>
+                              {label}
+                            </Tag>
+                          ))}
+                        </TagGroup>
                       </div>
                     );
                   })}

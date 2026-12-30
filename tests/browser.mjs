@@ -175,7 +175,7 @@ try {
   const initialSchoolName = await schoolName.inputValue();
   await schoolName.fill(initialSchoolName + " Test");
   await settingsSection("Schedule");
-  await settings.getByRole("group", { name: "Teaching days" }).waitFor();
+  await settings.getByRole("grid", { name: "Teaching days" }).waitFor();
   await settingsSection("Air quality");
   await settings.getByLabel("Precaution review threshold (optional)").waitFor();
   await settingsSection("School profile");
@@ -197,7 +197,7 @@ try {
   await click("Reset date");
   await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await snap("overview", 320);
-  await click("Dec 28, 2026");
+  await click("Selected date, Dec 28, 2026");
   const calendar = p.getByRole("dialog", { name: "Selected date" });
   await calendar.waitFor();
   // Let the popover finish positioning before Playwright tries to scroll
@@ -269,15 +269,15 @@ try {
   await see("No activities scheduled this month.");
   await click("Next");
   await month("December 2026").waitFor();
-  await click("Dec 28, 2026");
+  await click("Selected date, Dec 28, 2026");
   await calendar.waitFor();
   await p.waitForTimeout(350);
   await calendar.getByText("31", { exact: true }).click();
   await click("Apply");
-  await p.getByRole("button", { name: "Dec 31, 2026", exact: true }).waitFor();
+  await p.getByRole("button", { name: "Selected date, Dec 31, 2026", exact: true }).waitFor();
   await click("Next");
   await month("January 2027").waitFor();
-  await p.getByRole("button", { name: "Jan 31, 2027", exact: true }).waitFor();
+  await p.getByRole("button", { name: "Selected date, Jan 31, 2027", exact: true }).waitFor();
   const jan4 = dateCell("January 2027", "Monday, January 4, 2027");
   await jan4.getByRole("button", { name: "Add activity for Monday, January 4, 2027" }).click();
   assert.equal(await p.getByLabel("First date", { exact: true }).inputValue(), "2027-01-04");
@@ -427,6 +427,7 @@ try {
   await dialog.getByText("12:00–12:20", { exact: false }).waitFor();
   await click("Approve 2 changes");
   await see("2 changes approved for this day");
+  await see("1 still to review");
   await p.emulateMedia({ reducedMotion: "no-preference" });
   const delayWorkspace = async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 3500));
@@ -504,8 +505,14 @@ try {
     .getByText("This notice may be outdated.", { exact: false })
     .waitFor();
   assert.equal(await p.getByRole("button", { name: "Copy link" }).count(), 0);
+  await click("Update notice");
+  await click("Publish update");
+  await click("Copy link");
+  assert.equal(await p.getByRole("link", { name: "View notice" }).getAttribute("href"), publicNotice);
+  await pub.reload();
+  assert.equal(await pub.getByText("This notice may be outdated.", { exact: false }).count(), 0);
   await click("Unpublish");
-  await see("Create a fresh draft");
+  await p.getByText("Draft",{exact:true}).first().waitFor();
   await click("Overview");
   await p.getByText("45 min", { exact: true }).first().click();
   await click("Add activity on Tue, 29 Dec at 14:00");

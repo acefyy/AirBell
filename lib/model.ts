@@ -26,6 +26,11 @@ export const profile = z
           room: z.string().trim().min(1).max(80),
           capacity: headcount.optional(),
           unavailable: z.iso.date().optional(),
+          extraDates: z.array(z.iso.date()).max(365).optional(),
+          blockedWeekdays: z
+            .array(z.number().int().min(1).max(7))
+            .max(7)
+            .optional(),
         }),
       )
       .max(150)
@@ -98,6 +103,7 @@ export type Notice = {
   published: boolean;
   demo: boolean;
   decisions?: string[];
+  outcomes?: Record<string, "changed" | "cancelled">;
   translations?: NoticeTranslations;
   urdu?: NoticeTranslation;
   forecast?: NoticeForecast[];

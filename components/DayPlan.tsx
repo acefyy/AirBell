@@ -225,8 +225,8 @@ export function DayPlan({
           disabled={saving || n === 0 || n > 200}
           onClick={async () => {
             wait(true);
-            await run({ op: "approveDay", date, choices });
-            close();
+            if (await run({ op: "approveDay", date, choices })) close();
+            else wait(false);
           }}
         >
           {saving

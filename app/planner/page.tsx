@@ -11,6 +11,7 @@ import {
   RiFileCopyLine,
   RiGroupLine,
   RiRefreshLine,
+  RiPrinterLine,
 } from "@remixicon/react";
 import { Results } from "@/components/Results";
 import { DailyBrief } from "@/components/DailyBrief";
@@ -112,6 +113,7 @@ function Planner({
     [settings, setSettings] = useState({ open: false, session: 0 }),
     [calendarView, changeCalendarView] = useState<CalendarView>("month"),
     [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>("all");
+  const printBriefRef = useRef(false);
   const started = useRef<"read" | "demo" | null>(null);
   usePageReady((data !== undefined && !demo) || !!error);
   useEffect(() => {
@@ -179,6 +181,8 @@ function Planner({
       }
       set(d);
       close();
+      if (args.op === "approveDay") navigate("Overview");
+      if (args.op === "decide" && args.accept) window.scrollTo(0, 0);
       return true;
     } catch (e) {
       fail(e instanceof Error ? e.message : "Try again");
@@ -462,40 +466,62 @@ function Planner({
         {s.restriction && (
           <p className="error">Local restriction · {s.restriction}</p>
         )}
-        {visiblePage === "Overview" && approved.length > 0 && (
-          <div
-            role="status"
-            className="flex flex-wrap items-center gap-3 bg-accent-50 rounded-2xl px-4 py-3"
-          >
-            <div className="flex items-center gap-2 text-body-medium text-text-primary me-auto">
-              <RiCheckboxCircleLine
-                aria-hidden
-                className="size-5 text-accent-600 shrink-0"
-              />
-              {approved.length} {approved.length === 1 ? "change" : "changes"}{" "}
-              approved for this day
-            </div>
-            <div className="row wrap">
-              <Button
-                size="small"
-                variant="ghost"
-                leadingIcon={RiBarChartBoxLine}
-                onClick={() => navigate("Impact")}
-              >
-                View impact
-              </Button>
-              {canNotify && (
+        {(visiblePage === "Overview" || visiblePage === "Review") &&
+          approved.length > 0 && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-3 bg-accent-50 rounded-2xl px-4 py-3"
+            >
+              <div className="flex items-center gap-2 text-body-medium text-text-primary me-auto">
+                <RiCheckboxCircleLine
+                  aria-hidden
+                  className="size-5 text-accent-600 shrink-0"
+                />
+                {approved.length} {approved.length === 1 ? "change" : "changes"}{" "}
+                approved for this day
+              </div>
+              <div className="row wrap">
+                {count && visiblePage === "Review" ? (
+                  <span>{count} still to review</span>
+                ) : count ? (
+                  <Button size="small" onClick={() => review(date)}>
+                    {count} still to review
+                  </Button>
+                ) : (
+                  <span className="text-body-2-regular">
+                    All reviews complete
+                  </span>
+                )}
                 <Button
                   size="small"
-                  leadingIcon={RiMegaphoneLine}
-                  onClick={() => navigate("Notices")}
+                  leadingIcon={RiPrinterLine}
+                  onClick={() => {
+                    printBriefRef.current = true;
+                    navigate("Daily brief");
+                  }}
                 >
-                  Parent notices
+                  Print daily brief
                 </Button>
-              )}
+                <Button
+                  size="small"
+                  variant="ghost"
+                  leadingIcon={RiBarChartBoxLine}
+                  onClick={() => navigate("Impact")}
+                >
+                  View impact
+                </Button>
+                {canNotify && (
+                  <Button
+                    size="small"
+                    leadingIcon={RiMegaphoneLine}
+                    onClick={() => navigate("Notices")}
+                  >
+                    Prepare family notice
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
         {visiblePage === "Overview" &&
           w.scenario &&
           (w.scenario === "respiratory" || w.scenario === "no-indoor") && (
@@ -564,6 +590,7 @@ function Planner({
         {visiblePage === "Review" && <Review {...props} run={run} />}
         {visiblePage === "Daily brief" && (
           <DailyBrief
+            printBriefRef={printBriefRef}
             {...props}
             version={data.version}
             admin={canNotify}
