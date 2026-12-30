@@ -15,10 +15,12 @@ import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Chip } from "@/components/base/badges/chip";
 
-import { Button } from "./ui";
+import { Button, Field } from "./ui";
+import { PreventionHistory } from "./PreventionHistory";
 import type { Run } from "./Forms";
 import type { ScheduleProps } from "./Schedule";
-import { day, on, shift, type PreventionRecord } from "@/lib/model";
+import { preventionSummary } from "@/lib/prevention";
+import { day, on, type PreventionRecord } from "@/lib/model";
 import { measure, needsReview, reviewThreshold } from "@/lib/engine";
 
 const blank = (date: string): PreventionRecord => ({
@@ -59,8 +61,16 @@ export function Prevention({
     (a) => a.outdoor && measure(a, w.school, f).peak === null,
   );
   const precaution = events.filter((a) => a.extraPrecautions);
-  const week = Array.from({ length: 7 }, (_, i) => shift(date, i - 6));
-  const reports = week.map((d) => w.prevention?.find((r) => r.date === d));
+  const {
+    week,
+    reports,
+    checked,
+    reported,
+    matched,
+    previous: prior,
+    current,
+    open,
+  } = preventionSummary(w.prevention ?? [], date);
   return (
     <>
       {(pending.length > 0 || precaution.length > 0 || unknown.length > 0) && (
@@ -148,6 +158,20 @@ export function Prevention({
             activities. Keep names, diagnoses and medical details out of
             AirBell.
           </p>
+          <Field
+            type="number"
+            min={1}
+            max={100000}
+            step={1}
+            label="School attendance (optional)"
+            value={record.attendance ?? ""}
+            onChange={(e) =>
+              setRecord({
+                ...record,
+                attendance: e.target.value ? e.target.valueAsNumber : undefined,
+              })
+            }
+          />
           <Select
             label="Staff observation"
             selectedKey={record.observation}
@@ -156,6 +180,9 @@ export function Prevention({
                 setRecord((r) => ({
                   ...r,
                   observation: key,
+                  incidents: key === "reported" ? r.incidents : undefined,
+                  owner: key === "reported" ? r.owner : undefined,
+                  review: "Awaiting review",
                   referred: key === "reported" && r.referred,
                 }));
             }}
@@ -167,6 +194,50 @@ export function Prevention({
           </Select>
           {record.observation === "reported" && (
             <div className="rounded-xl bg-background-secondary-default p-3 flex flex-col gap-3">
+              <Field
+                type="number"
+                min={1}
+                max={100000}
+                step={1}
+                label="Reports received (leave blank if count unknown)"
+                value={record.incidents ?? ""}
+                onChange={(e) =>
+                  setRecord({
+                    ...record,
+                    incidents: e.target.value
+                      ? e.target.valueAsNumber
+                      : undefined,
+                  })
+                }
+              />
+              <Select
+                label="Follow-up responsibility"
+                selectedKey={record.owner ?? "Unassigned"}
+                onSelectionChange={(k) =>
+                  setRecord({
+                    ...record,
+                    owner:
+                      k === "Unassigned"
+                        ? undefined
+                        : (k as PreventionRecord["owner"]),
+                  })
+                }
+              >
+                {[
+                  "Unassigned",
+                  "Health lead",
+                  "School office",
+                  "Activity lead",
+                ].map((v) => (
+                  <SelectItem key={v} id={v}>
+                    {v}
+                  </SelectItem>
+                ))}
+              </Select>
+              <small>
+                Assignment is a staff record. Contact the responsible person
+                directly.
+              </small>
               <p className="text-body-medium">
                 {record.referred
                   ? "Staff follow-up recorded"
@@ -180,7 +251,11 @@ export function Prevention({
                 isSelected={record.referred}
                 isDisabled={busy}
                 onChange={(checked) =>
-                  setRecord((r) => ({ ...r, referred: checked }))
+                  setRecord((r) => ({
+                    ...r,
+                    referred: checked,
+                    review: checked ? r.review : "Awaiting review",
+                  }))
                 }
               >
                 School health lead notified or school response followed
@@ -204,6 +279,67 @@ export function Prevention({
           </ButtonLink>
         </section>
       </div>
+      <section className="panel">
+        <h2>Prevention action</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Select
+            label="Recommended action"
+            selectedKey={record.action ?? "Review pending"}
+            onSelectionChange={(k) =>
+              setRecord({
+                ...record,
+                action: k as PreventionRecord["action"],
+                implemented: false,
+                review: "Awaiting review",
+              })
+            }
+          >
+            {[
+              "Review pending",
+              "Brief staff",
+              "Review schedule",
+              "Check rooms",
+            ].map((v) => (
+              <SelectItem key={v} id={v}>
+                {v}
+              </SelectItem>
+            ))}
+          </Select>
+          <Select
+            label="Review outcome"
+            selectedKey={record.review ?? "Awaiting review"}
+            onSelectionChange={(k) =>
+              setRecord({ ...record, review: k as PreventionRecord["review"] })
+            }
+          >
+            {[
+              "Awaiting review",
+              "Further action needed",
+              "Review complete",
+            ].map((v) => (
+              <SelectItem
+                key={v}
+                id={v}
+                isDisabled={
+                  v === "Review complete" &&
+                  record.observation === "reported" &&
+                  !record.referred
+                }
+              >
+                {v}
+              </SelectItem>
+            ))}
+          </Select>
+        </div>
+        {record.action && record.action !== "Review pending" && (
+          <Checkbox
+            isSelected={!!record.implemented}
+            onChange={(v) => setRecord({ ...record, implemented: v })}
+          >
+            Staff carried out the recommended action
+          </Checkbox>
+        )}
+      </section>
       <div className="row spread wrap">
         <small aria-live="polite">
           {previous && JSON.stringify(previous) === JSON.stringify(record)
@@ -230,10 +366,67 @@ export function Prevention({
             open
           </Chip>
         </div>
-        <p className="text-body-2-regular">
-          School-level reports and response status. A blank day means no check
-          was recorded.
-        </p>
+        <div
+          className="flex flex-col gap-2 rounded-2xl bg-background-secondary-default p-4"
+          aria-live="polite"
+        >
+          <h3>
+            Breathing symptoms ·{" "}
+            {w.demo ? "fictional observations" : "saved observations"}
+          </h3>
+          <p>
+            {checked
+              ? "Reports on " + reported + " of " + checked + " checked days."
+              : "No observations recorded this week."}{" "}
+            {7 - checked} of 7 days unchecked.
+          </p>
+          {matched ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <Chip color={current > prior ? "orange" : "neutral"}>
+                  {current > prior
+                    ? "More days with reports"
+                    : current < prior
+                      ? "Fewer days with reports"
+                      : "Same number of report days"}
+                </Chip>
+              </div>
+              <p>
+                On the {matched} {matched === 1 ? "weekday" : "weekdays"}{" "}
+                checked in both weeks, staff recorded reports on {current} this
+                week and {prior} the week before.
+              </p>
+              {current > prior && (
+                <p>
+                  Review the reports with the school health lead and check staff
+                  readiness.
+                </p>
+              )}
+            </>
+          ) : (
+            <p>
+              Week-to-week comparison needs observations on the same weekday in
+              both weeks.
+            </p>
+          )}
+          <small>
+            Only checked days count. These records cannot identify individual
+            cases, an outbreak or a cause.
+          </small>
+        </div>
+        {open.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>
+              {open.length} open across all dates through{" "}
+              {day(date).toFormat("d LLL yyyy")}
+            </p>
+            {open[0] !== date && (
+              <Button size="small" onClick={() => go(open[0])}>
+                Review oldest · {day(open[0]).toFormat("d LLL yyyy")}
+              </Button>
+            )}
+          </div>
+        )}
         <Table aria-label="Seven-day follow-up">
           <TableHeader>
             <TableColumn isRowHeader>Day</TableColumn>
@@ -277,6 +470,12 @@ export function Prevention({
           </TableBody>
         </Table>
       </section>
+      <PreventionHistory
+        records={w.prevention ?? []}
+        date={date}
+        go={go}
+        demo={w.demo}
+      />
     </>
   );
 }

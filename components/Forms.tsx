@@ -46,7 +46,7 @@ export function Editor({ run, close, w, item }: { item: Activity } & Props) {
       label={label}
       type={type}
       required={required}
-      value={String(a[k])}
+      value={String(a[k] ?? "")}
       onChange={(e) => set({ ...a, [k]: e.target.value })}
     />
   );
@@ -114,6 +114,12 @@ export function Editor({ run, close, w, item }: { item: Activity } & Props) {
           {select("priority", "Priority", ["Normal", "High"])}
           {field("room", "Assigned space")}
           {field("staff", "Staff member")}
+          {field("cohort", "Class or group (optional)")}
+          <small>
+            Use one consistent class and staff name per activity. Separate
+            classes with different staff can share a time if their spaces do not
+            conflict. Leave blank for school-wide events.
+          </small>
         </div>
         <div className="row wrap">
           {(["outdoor", "flexible", "weekly"] as const)

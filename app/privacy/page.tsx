@@ -21,7 +21,10 @@ export default function Page() {
           membership, timetables, scheduling decisions and prevention checklists
           so staff can use the planner. Keep student names, diagnoses and
           medical details out of AirBell. Prevention records are intended for
-          school-wide status.
+          school-wide status. Staff can record attendance totals, respiratory
+          report counts, forecast peaks, responsible roles and action outcomes.
+          These records stay in the staff workspace. AirBell Learn keeps group
+          practice scores in the open page only.
         </p>
       </section>
       <section>

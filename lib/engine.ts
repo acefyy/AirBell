@@ -53,11 +53,20 @@ function calendarIssue(a: Pick<Activity, "date" | "start" | "end">, s: School) {
     return "Invalid or ambiguous local time";
   return "";
 }
+function sharedResource(a: Activity, b: Activity) {
+  const match = (x?: string, y?: string) =>
+    !!x?.trim() && x.trim().toLowerCase() === y?.trim().toLowerCase();
+  return (
+    match(a.name, b.name) ||
+    match(a.staff, b.staff) ||
+    match(a.room, b.room) ||
+    match(a.cohort, b.cohort)
+  );
+}
 export function conflict(a: Activity, items: Activity[], s: School) {
   const issue = calendarIssue(a, s);
   if (issue) return issue;
-  const match = (x: string, y: string) =>
-    x.trim().toLowerCase() === y.trim().toLowerCase();
+
   for (const b of items) {
     if (
       a.id === b.id ||
@@ -71,12 +80,7 @@ export function conflict(a: Activity, items: Activity[], s: School) {
       (on([b], a.date).length && !a.skip.includes(a.date)) ||
       (on([a], b.date).length && !b.skip.includes(b.date))
     ) {
-      if (
-        match(a.name, b.name) ||
-        (a.staff && match(a.staff, b.staff)) ||
-        (a.room && match(a.room, b.room))
-      )
-        return "Conflicts with " + b.name;
+      if (sharedResource(a, b)) return "Conflicts with " + b.name;
     }
   }
   return "";
@@ -176,7 +180,19 @@ export function* freeSlots(
   for (const t of starts) {
     const start = clock(t),
       end = clock(t + duration);
-    if (busy.some((x) => x.start < end && x.end > start)) continue;
+    if (
+      busy.some(
+        (x) =>
+          x.start < end &&
+          x.end > start &&
+          (!moving?.cohort?.trim() ||
+            !x.cohort?.trim() ||
+            !moving.staff.trim() ||
+            !x.staff.trim() ||
+            sharedResource(moving, x)),
+      )
+    )
+      continue;
     if (
       !f.demo &&
       DateTime.fromISO(date + "T" + start, { zone: s.zone }).toMillis() <= now
@@ -353,20 +369,62 @@ export function retainedMinutes(before: Activity, after: Activity) {
     minutes(after.end) - minutes(after.start),
   );
 }
+// Compare each occurrence against the same forecast. An unknown interval
+// on either side prevents a net benefit claim for the day.
+export function compareSchedules(
+  pairs: { before: Activity; after: Activity }[],
+  s: School,
+  f: Forecast,
+) {
+  const checkedAt = Date.now();
+  let indoors = 0,
+    shifted = 0,
+    participantMinutes = 0,
+    withoutSize = 0;
+  let missing = 0,
+    originalMissing = 0,
+    missingMinutes = 0;
+  const totals = [0, 0];
+  for (const { before, after } of pairs) {
+    const a = measure(before, s, f, checkedAt);
+    const b = measure(after, s, f, checkedAt);
+    totals[0] += a.risk;
+    totals[1] += b.risk;
+    missingMinutes += a.missing;
+    if (a.missing) originalMissing++;
+    if (b.missing) missing++;
+    const difference = a.risk - b.risk;
+    if (after.outdoor) shifted += difference;
+    else indoors += difference;
+    if (difference && !before.groupSize) withoutSize++;
+    participantMinutes += difference * (before.groupSize ?? 0);
+  }
+  const breakdown =
+    missing || originalMissing
+      ? null
+      : {
+          indoors,
+          shifted,
+          remaining: totals[1],
+          participantMinutes: withoutSize ? null : participantMinutes,
+          withoutSize,
+        };
+  return { totals, missing, originalMissing, missingMinutes, breakdown };
+}
+
 export function impact(w: Workspace, f: Forecast, date: string) {
   const items = on(w.items, date);
   const approved = applied(w).filter((h) => h.before.date === date);
   const baseline = items.map(
     (a) => approved.find((h) => h.after?.id === a.id)?.before || a,
   );
-  const total = (list: Activity[]) =>
-    list.reduce((n, a) => n + measure(a, w.school, f).risk, 0);
   return {
     approved,
-    totals: [total(baseline), total(items)],
-    missing: items.filter((a) => measure(a, w.school, f).missing > 0).length,
-    originalMissing: baseline.filter((a) => measure(a, w.school, f).missing > 0)
-      .length,
+    ...compareSchedules(
+      items.map((after, i) => ({ before: baseline[i], after })),
+      w.school,
+      f,
+    ),
   };
 }
 export function signature(p: ReturnType<typeof plan>) {

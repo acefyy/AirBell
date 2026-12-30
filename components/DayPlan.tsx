@@ -1,4 +1,5 @@
 "use client";
+import { ImpactBreakdown } from "@/components/ImpactBreakdown";
 import { useMemo, useState } from "react";
 import {
   RiArrowRightLine,
@@ -49,6 +50,7 @@ export function DayPlan({
     incomplete,
     preserved,
     missingMinutes,
+    breakdown,
   } = useMemo(() => previewDay(w, f, date, excluded), [w, f, date, excluded]);
   const n = choices.length;
   const all = rows.every((r) => r.included || !r.p.after);
@@ -80,7 +82,7 @@ export function DayPlan({
                   ? "each activity’s review threshold"
                   : w.school.limit + " US AQI"}
               </span>
-              {before > after && (
+              {!incomplete && before > after && (
                 <Chip color="blue">{before - after} fewer min</Chip>
               )}
             </div>
@@ -105,6 +107,9 @@ export function DayPlan({
               changing time. {missingMinutes} outdoor minutes without forecast
               coverage.
             </p>
+            {!incomplete && (
+              <ImpactBreakdown data={breakdown} demo={!!w.demo} />
+            )}
             {incomplete && (
               <p>
                 Partial totals only. Activities with missing coverage need
@@ -158,6 +163,7 @@ export function DayPlan({
                     </span>
                   )}
                   <span className="text-caption-1-medium">
+                    {a.groupSize && a.groupSize + " participants · "}
                     {a.priority === "High" ? "High priority · " : ""}
                     {p.peak === null ? "Unknown" : "Peak " + p.peak + " AQI"}
                   </span>

@@ -56,6 +56,7 @@ export const activity = z
     nameUrdu: word.optional(),
     extraPrecautions: z.boolean().optional(),
     groupSize: headcount.optional(),
+    cohort: z.string().trim().max(80).optional(),
     type: z.enum(types),
     date: z.iso.date(),
     start: time,
@@ -114,6 +115,11 @@ export type Decision = {
   snapshot: Forecast;
   policy: School;
   original: Activity;
+  outcome?: {
+    status: "completed" | "changed" | "cancelled";
+    at: number;
+    indoorChecked: boolean;
+  };
 };
 export const demoScenario = z.enum(["standard", "no-indoor", "respiratory"]);
 export type DemoScenario = z.infer<typeof demoScenario>;
@@ -125,12 +131,37 @@ export const preventionRecord = z
     communicated: z.boolean(),
     observation: z.enum(["unknown", "none", "reported"]),
     referred: z.boolean(),
+    incidents: headcount.optional(),
+    attendance: headcount.optional(),
+    owner: z.enum(["Health lead", "School office", "Activity lead"]).optional(),
+    action: z
+      .enum(["Review pending", "Brief staff", "Review schedule", "Check rooms"])
+      .optional(),
+    implemented: z.boolean().optional(),
+    review: z
+      .enum(["Awaiting review", "Further action needed", "Review complete"])
+      .optional(),
   })
   .refine(
-    (r) => !r.referred || r.observation === "reported",
-    "Record a report before marking follow-up",
+    (r) =>
+      !(r.referred || r.owner || r.incidents) || r.observation === "reported",
+    "Only reported days can include counts or follow-up",
+  )
+  .refine(
+    (r) => !r.implemented || (r.action && r.action !== "Review pending"),
+    "Choose the action completed",
+  )
+  .refine(
+    (r) =>
+      r.review !== "Review complete" ||
+      r.observation !== "reported" ||
+      r.referred,
+    "Record the school response before closing the review",
   );
-export type PreventionRecord = z.infer<typeof preventionRecord>;
+export type PreventionRecord = z.infer<typeof preventionRecord> & {
+  peak?: number;
+  forecastAt?: number;
+};
 export type Workspace = {
   school: School;
   items: Activity[];
@@ -211,6 +242,28 @@ export function seed(scenario: DemoScenario = "standard"): Workspace {
     },
     scenario,
     demo: true,
+    ...(scenario === "respiratory"
+      ? {
+          prevention: Array.from({ length: 9 }, (_, i) => {
+            const offset = [-13, -12, -11, -10, -7, -6, -5, -4, -3][i];
+            const reported = offset === -12 || offset === -5 || offset === -3;
+            return {
+              date: shift(date, offset),
+              checkedGuidance: true,
+              checkedReadiness: true,
+              communicated: true,
+              observation: reported ? ("reported" as const) : ("none" as const),
+              referred: reported,
+              attendance: 360 + i,
+              incidents: reported ? i + 1 : undefined,
+              peak: [120, 144, 135, 154, 102, 126, 168, 111, 148][i],
+              action: "Brief staff" as const,
+              implemented: true,
+              review: "Review complete" as const,
+            };
+          }),
+        }
+      : {}),
     history: [],
     notices: [],
     items: [
@@ -259,6 +312,8 @@ export function seed(scenario: DemoScenario = "standard"): Workspace {
         ...empty(shift(date, n)),
         name,
         nameUrdu,
+        // Fictional attendance assumptions for the planning comparison.
+        groupSize: type === "Assembly" ? 180 : type === "Recess" ? 40 : 30,
         ...(name === "Outdoor skills club" ? { extraPrecautions: true } : {}),
         type: type as Activity["type"],
         start,

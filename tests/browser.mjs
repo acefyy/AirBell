@@ -421,6 +421,7 @@ try {
   await click("Preview day plan");
   const dialog = p.getByRole("dialog");
   await dialog.getByText("95 fewer min").waitFor();
+  await dialog.getByText("7,550 fewer participant-minutes").waitFor();
   await dialog.getByText("Grade 6 PE", { exact: true }).click();
   await dialog.getByText("50 fewer min").waitFor();
   await dialog.getByText("12:00–12:20", { exact: false }).waitFor();
@@ -528,7 +529,7 @@ try {
     .waitFor();
   await click("Preview day plan");
   await dialog.getByText("65 fewer min", { exact: true }).waitFor();
-  await dialog.getByText("30 min", { exact: true }).waitFor();
+  await dialog.locator("dl").getByText("30 min", { exact: true }).waitFor();
 
   await p.goto(base);
   await p.getByRole("link", { name: "Try respiratory prevention" }).click();
@@ -557,6 +558,7 @@ try {
   await click("Save prevention check");
   await see("Saved for this day");
   await see("Follow-up needed");
+  await see("More days with reports");
   await p.getByText("School health lead notified or school response followed").click();
   await click("Save prevention check");
   await see("Follow-up recorded");
@@ -641,6 +643,14 @@ try {
   await pub
     .getByRole("heading", { name: "Why did the plan change?" })
     .waitFor();
+  const disclosure = pub.locator(".familyExplanation");
+  if (!(await disclosure.evaluate(el=>el.open))) await disclosure.locator("summary").click();
+  await disclosure.getByRole("button",{name:"True",exact:true}).first().click();
+  await disclosure.getByText("Try again",{exact:false}).waitFor();
+  for(const [i,answer] of ["False","True","False"].entries()){
+    await disclosure.getByRole("button",{name:answer,exact:true}).nth(i).click();
+  }
+  await disclosure.getByText("3 / 3",{exact:true}).waitFor();
   await pub.screenshot({
     path: "screens/respiratory-family-english.png",
     fullPage: true,

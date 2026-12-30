@@ -14,6 +14,7 @@ import {
 import {
   changeOccurrence,
   conflict,
+  measure,
   decide,
   undo,
   applied,
@@ -26,6 +27,7 @@ import {
 import { noticeForecast } from "@/lib/family-notice";
 import { approveDay } from "@/lib/day-plan";
 import { forecast } from "@/lib/forecast";
+import { recordOutcome } from "@/lib/results";
 import { authorize } from "@/lib/access";
 import { z } from "zod";
 const id = z.uuid();
@@ -33,6 +35,12 @@ const command = z.discriminatedUnion("op", [
   z.object({ op: z.literal("read"), refresh: z.boolean().optional() }),
   z.object({ op: z.literal("demo"), scenario: demoScenario.optional() }),
   z.object({ op: z.literal("exit") }),
+  z.object({
+    op: z.literal("outcome"),
+    id,
+    status: z.enum(["completed", "changed", "cancelled", "pending"]),
+    indoorChecked: z.boolean(),
+  }),
   z.object({ op: z.literal("prevention"), record: preventionRecord }),
   z.object({ op: z.literal("digest"), enabled: z.boolean() }),
   z.object({ op: z.literal("profile"), school: profile }),
@@ -175,10 +183,29 @@ export async function POST(r: Request) {
           { error: "Schedule changed. Refresh before continuing." },
           409,
         );
+      if (c.op === "outcome") recordOutcome(w, c);
       if (c.op === "prevention") {
+        const existing = w.prevention?.find((r) => r.date === c.record.date);
+        const f = await forecast(w.school, w.demo);
+        const peak = measure(
+          {
+            date: c.record.date,
+            start: w.school.open,
+            end: w.school.close,
+            outdoor: true,
+          },
+          w.school,
+          f,
+        ).peak;
+        const reading =
+          existing?.peak !== undefined
+            ? { peak: existing.peak, forecastAt: existing.forecastAt }
+            : peak === null
+              ? {}
+              : { peak, forecastAt: f.at };
         w.prevention = [
           ...(w.prevention ?? []).filter((r) => r.date !== c.record.date),
-          c.record,
+          { ...c.record, ...reading },
         ];
       }
       if (c.op === "profile") {

@@ -1,4 +1,5 @@
 "use client";
+import { ImpactBreakdown } from "@/components/ImpactBreakdown";
 import {
   RiDownload2Line,
   RiPrinterLine,
@@ -12,7 +13,7 @@ import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Chip } from "@/components/base/badges/chip";
 import { day, type Workspace, type Forecast } from "@/lib/model";
 import { briefRows, calendarFile } from "@/lib/brief";
-import { source, summary, reviewThreshold } from "@/lib/engine";
+import { impact, source, summary, reviewThreshold } from "@/lib/engine";
 import { useState } from "react";
 import { Modal } from "./ui";
 import { morningBrief } from "@/lib/digest";
@@ -108,6 +109,15 @@ export function DailyBrief({
             <Chip color={count ? "orange" : "neutral"}>{count} pending</Chip>
           </div>
         </div>
+        {approved > 0 && (
+          <section className="my-4 flex flex-col gap-2">
+            <h3>Flagged outdoor minutes · original vs approved</h3>
+            <ImpactBreakdown
+              data={impact(w, f, date).breakdown}
+              demo={!!w.demo}
+            />
+          </section>
+        )}
         {count > 0 && (
           <div className="row spread wrap bg-background-secondary-default p-3 rounded-xl">
             <p>Review flagged activities before using this timetable.</p>

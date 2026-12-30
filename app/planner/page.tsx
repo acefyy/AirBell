@@ -9,6 +9,7 @@ import {
   RiMegaphoneLine,
   RiBarChartBoxLine,
 } from "@remixicon/react";
+import { Results } from "@/components/Results";
 import { DailyBrief } from "@/components/DailyBrief";
 import { DayPlan } from "@/components/DayPlan";
 import { Prevention } from "@/components/Prevention";
@@ -545,6 +546,7 @@ function Planner({
                 Parent notices
               </Button>
             )}
+            <Results w={w} f={f} date={date} run={run} busy={busy} go={go} />
           </>
         )}
         {visiblePage === "Notices" && <Notices w={w} date={date} run={run} />}

@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "check": "tsc --noEmit",
     "browser": "node tests/browser.mjs",
+    "browser:tracks": "node tests/phase-browser.mjs",
     "accounts": "node tests/accounts.mjs",
     "accounts:browser": "node tests/account-browser.mjs"
   },

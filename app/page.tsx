@@ -1,3 +1,4 @@
+import { RiBookOpenLine, RiWindyLine } from "@remixicon/react";
 import { FlightLink } from "@/components/PageFlight";
 import Image from "next/image";
 import { ArrowRight, Play, Plus, ShieldCheck, Languages } from "lucide-react";
@@ -127,6 +128,17 @@ export default function Home() {
           </h2>
           <div className="publicWorkflowGrid">
             <article>
+              <RiWindyLine aria-hidden />
+              <h3>Replay a smog season</h3>
+              <p>
+                See how one school timetable changes across 65 weekdays in
+                Lahore using archived air quality estimates from 2024.
+              </p>
+              <FlightLink href="/replay">
+                Explore the Lahore replay <ArrowRight aria-hidden />
+              </FlightLink>
+            </article>
+            <article>
               <ShieldCheck aria-hidden />
               <h3>Prepare for outdoor activities</h3>
               <p>
@@ -148,6 +160,17 @@ export default function Home() {
               </p>
               <FlightLink href="/notice/sample">
                 Read a sample family notice <ArrowRight aria-hidden />
+              </FlightLink>
+            </article>
+            <article>
+              <RiBookOpenLine aria-hidden />
+              <h3>Check an air quality claim</h3>
+              <p>
+                Can a clear sky hide pollution? Try a lesson for students,
+                families or staff and check the evidence behind each answer.
+              </p>
+              <FlightLink href="/learn">
+                Try AirBell Learn <ArrowRight aria-hidden />
               </FlightLink>
             </article>
           </div>

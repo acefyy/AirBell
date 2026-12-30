@@ -53,6 +53,7 @@ export function SiteFooter() {
             <a href="#preview">Timetable preview</a>
             <a href="#how">How it works</a>
             <FlightLink href="/notice/sample">Sample family notice</FlightLink>
+            <FlightLink href="/learn">AirBell Learn</FlightLink>
             <a href="#faq">FAQ</a>
           </nav>
           <nav aria-label="For schools">

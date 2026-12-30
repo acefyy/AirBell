@@ -221,6 +221,128 @@ const resources = [
 const changeLine =
   /^(.+) · \u2066?(\d\d:\d\d–\d\d:\d\d) → (\d\d:\d\d–\d\d:\d\d)\u2069? · (.+)$/u;
 
+const checks = {
+  en: [
+    "True or false?",
+    "True",
+    "False",
+    "Correct",
+    "Try again",
+    "An area forecast tells us the exact AQI in the schoolyard.",
+    "Indoor air can also be polluted.",
+    "A forecast replaces local instructions.",
+  ],
+  es: [
+    "¿Verdadero o falso?",
+    "Verdadero",
+    "Falso",
+    "Correcto",
+    "Inténtalo de nuevo",
+    "El pronóstico de la zona indica el índice exacto en el patio.",
+    "El aire interior también puede estar contaminado.",
+    "El pronóstico sustituye las instrucciones locales.",
+  ],
+  fr: [
+    "Vrai ou faux ?",
+    "Vrai",
+    "Faux",
+    "Bonne réponse",
+    "Réessayez",
+    "La prévision locale donne l’indice exact dans la cour.",
+    "L’air intérieur peut aussi être pollué.",
+    "La prévision remplace les consignes locales.",
+  ],
+  ar: [
+    "صح أم خطأ؟",
+    "صح",
+    "خطأ",
+    "إجابة صحيحة",
+    "حاول مرة أخرى",
+    "تحدد توقعات المنطقة مؤشر جودة الهواء بدقة في ساحة المدرسة.",
+    "قد يكون الهواء داخل المبنى ملوثًا أيضًا.",
+    "تحل التوقعات محل التعليمات المحلية.",
+  ],
+  ur: [
+    "صحیح یا غلط؟",
+    "صحیح",
+    "غلط",
+    "درست جواب",
+    "دوبارہ کوشش کریں",
+    "علاقے کی پیش گوئی اسکول کے میدان کا بالکل درست ایئر کوالٹی انڈیکس بتاتی ہے۔",
+    "عمارت کے اندر کی ہوا بھی آلودہ ہو سکتی ہے۔",
+    "پیش گوئی مقامی ہدایات کی جگہ لے سکتی ہے۔",
+  ],
+} as const;
+
+function AirQuiz({ lang }: { lang: NoticeLanguage }) {
+  const [answers, setAnswers] = useState<(boolean | undefined)[]>([]);
+  const [title, yes, no, correct, retry, ...questions] = checks[lang];
+  const solutions = [false, true, false];
+  const score = solutions.filter((a, i) => a === answers[i]).length;
+  return (
+    <section className="mt-4 rounded-2xl bg-background-secondary-default p-4 print:hidden">
+      <div className="flex justify-between gap-2">
+        <h3>{title}</h3>
+        <bdi dir="ltr" aria-live="polite">
+          {score} / 3
+        </bdi>
+      </div>
+      {questions.map((question, i) => {
+        const [, body, label] = copy[lang].cards[i];
+        return (
+          <div
+            key={question}
+            className="mt-3 border-t border-separator-border pt-3"
+            role="group"
+            aria-label={question}
+          >
+            <p className="text-body-medium">{question}</p>
+            <div className="my-2 flex flex-wrap gap-2">
+              {[true, false].map((value) => (
+                <Button
+                  key={String(value)}
+                  size="small"
+                  aria-pressed={answers[i] === value}
+                  variant={answers[i] === value ? "primary" : "secondary"}
+                  onClick={() =>
+                    setAnswers((prev) => {
+                      const next = [...prev];
+                      next[i] = value;
+                      return next;
+                    })
+                  }
+                >
+                  {value ? yes : no}
+                </Button>
+              ))}
+            </div>
+            <div role="status" className="text-body-2-regular">
+              {answers[i] !== undefined && (
+                <>
+                  <strong>
+                    {answers[i] === solutions[i] ? correct : retry} ·{" "}
+                  </strong>
+                  {body}{" "}
+                  <a
+                    className="link text-accent-600 underline"
+                    href={
+                      i === 1
+                        ? "https://www.epa.gov/indoor-air-quality-iaq/introduction-indoor-air-quality"
+                        : resources[i]
+                    }
+                  >
+                    {i === 1 ? "EPA" : label}
+                  </a>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function renderChange(line: string, t: (typeof copy)[NoticeLanguage]) {
   const match = changeLine.exec(line);
   if (!match) return line;
@@ -402,6 +524,19 @@ export function PublicNotice({
                           <dd>
                             {t.threshold} · <bdi>{f.threshold} US AQI</bdi>
                           </dd>
+                          {lang === "en" && f.peak !== null && (
+                            <dd>
+                              {f.peak >= f.threshold
+                                ? "This forecast reached the activity’s review threshold."
+                                : "This forecast stayed below the activity’s review threshold."}{" "}
+                              {n.forecast?.some(
+                                (other) =>
+                                  other.peak === f.peak &&
+                                  other.threshold !== f.threshold,
+                              ) &&
+                                "The school applies different review levels to activities at the same AQI."}
+                            </dd>
+                          )}
                           <dd>
                             {n.demo ? t.checkedDemo : t.checked} ·{" "}
                             <bdi>{f.checked}</bdi>
@@ -411,6 +546,10 @@ export function PublicNotice({
                     </dl>
                   </div>
                 ) : null}
+                <AirQuiz key={lang} lang={lang} />
+                <FlightLink href="/learn" className="link print:hidden">
+                  AirBell Learn · English
+                </FlightLink>
                 <div className="familyResources">
                   {t.cards.map(([title, body, label], i) => (
                     <div key={title}>

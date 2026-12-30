@@ -1,5 +1,6 @@
 import { day, on, type Workspace, type Forecast } from "./model";
 import {
+  compareSchedules,
   retainedMinutes,
   freeSlots,
   decide,
@@ -40,13 +41,14 @@ export function previewDay(
   const choices = rows
     .filter((r) => r.included)
     .map(({ a, p }) => ({ id: a.id, preview: signature(p) }));
-  const original = events
-    .filter((a) => a.outdoor)
-    .map((a) => measure(a, w.school, f));
-  const before = original.reduce((n, m) => n + m.risk, 0);
-  const after = working.items.reduce(
-    (n, a) => n + (a.outdoor ? measure(a, w.school, f).risk : 0),
-    0,
+  const {
+    totals: [before, after],
+    breakdown,
+    missingMinutes,
+  } = compareSchedules(
+    events.map((before, i) => ({ before, after: working.items[i] })),
+    w.school,
+    f,
   );
   const preserved = rows.reduce(
     (sum, { a, p, included }) =>
@@ -57,12 +59,13 @@ export function previewDay(
   );
   return {
     preserved,
-    missingMinutes: original.reduce((sum, m) => sum + m.missing, 0),
+    missingMinutes,
+    breakdown,
     rows,
     choices,
     before,
     after,
-    incomplete: original.some((m) => m.peak === null),
+    incomplete: !breakdown,
   };
 }
 

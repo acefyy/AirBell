@@ -47,6 +47,7 @@ export const template = (date: string) =>
       weekly: "no",
       extraPrecautions: "no",
       groupSize: "",
+      cohort: "",
       flexible: "yes",
       intensity: "Light",
       priority: "Normal",

@@ -9,6 +9,8 @@ export const siteOrigin = process.env.BETTER_AUTH_URL
 export const preview = process.env.VERCEL_ENV === "preview";
 export const publicPaths = [
   "/",
+  "/learn",
+  "/replay",
   "/privacy",
   "/terms",
   "/support",

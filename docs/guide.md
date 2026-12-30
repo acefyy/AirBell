@@ -22,6 +22,12 @@ Teachers can edit schedules and review changes. Administrators also manage schoo
 
 ## Planning with groups and rooms
 
+The optional CSV column `cohort` corresponds to **Class or group**. Give each class, staff member and room a consistent name. For a move into an occupied interval, both activities must have distinct known classes and staff. Matching activity names or matching assigned spaces still block the move. The general time finder has no class context and uses entirely free intervals.
+
+Use **Impact** to compare weeks or calendar months. The latest active approval on each day supplies its original model run and school policy for both versions of the timetable. Other days use the current forecast. A school can mark a change as carried out, changed or cancelled, and clear an entry by selecting Unconfirmed. These records do not update family notices. Review any public notice separately.
+
+The **Prevention** timeline keeps the first available school-hours forecast peak saved for each day. Missing peaks remain unknown until a covered save. Responsibility is a role assignment within the workspace and sends no message. Follow school procedures independently. See the [field review guide](pilot.md).
+
 Choose **Extra precautions** on the timetable to see activities marked for extra precautions. The day plan counts retained time only for selected indoor moves and reschedules. The Impact page shows approved changes with the review policy used for each respiratory activity.
 
 Use **Settings → Schedule** to set an optional capacity and one unavailable date per indoor alternative. Enter group size including staff in the activity editor or the optional `groupSize` CSV column. When a room has a capacity, suggested moves require a known group size that fits. These checks apply to recommendations. Staff verify room conditions and manual bookings.
@@ -87,6 +93,7 @@ Start a disposable local server with email previews enabled. In a second termina
 
 ```sh
 npm run browser
+npm run browser:tracks
 npm run accounts
 npm run accounts:browser
 ```

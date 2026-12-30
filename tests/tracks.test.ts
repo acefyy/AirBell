@@ -1,3 +1,4 @@
+import { preventionSummary } from "../lib/prevention";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { morningBrief, morningDate } from "../lib/digest";
@@ -134,7 +135,10 @@ test("room limits apply before suggesting a move and during approval", () => {
   const event = on(w.items, date)[0];
   const proposed = previewDay(w, f, date);
   w.school.roomLimits = [{ room: "Main hall", capacity: 25 }];
-  assert.match(plan(event, w, f).reason, /Enter group size/);
+  assert.match(
+    plan({ ...event, groupSize: undefined }, w, f).reason,
+    /Enter group size/,
+  );
   assert.throws(() => approveDay(w, f, date, proposed.choices));
   assert.equal(plan({ ...event, groupSize: 26 }, w, f).after, undefined);
   assert.equal(
@@ -165,4 +169,83 @@ test("morning brief follows local teaching hours and excludes private details", 
     morningBrief(w, { ...f, hours: [] }, date, false),
     /4 with incomplete forecast/,
   );
+});
+
+test("flagged minutes reconcile across preview, approval and partial coverage", () => {
+  const w = seed(),
+    f = example(w.school);
+  const preview = previewDay(w, f, date);
+  assert.deepEqual(preview.breakdown, {
+    indoors: 30,
+    shifted: 65,
+    remaining: 0,
+    participantMinutes: 7550,
+    withoutSize: 0,
+  });
+  const pe = w.items.find((a) => a.name === "Grade 6 PE" && a.date === date)!;
+  const partial = previewDay(w, f, date, new Set([pe.id]));
+  assert.equal(partial.breakdown?.remaining, 45);
+  assert.equal(partial.breakdown?.participantMinutes, 6200);
+  approveDay(w, f, date, preview.choices);
+  assert.deepEqual(impact(w, f, date).breakdown, preview.breakdown);
+  assert.equal(impact(w, { ...f, hours: [] }, date).breakdown, null);
+});
+
+test("missing sizes suppress weighted totals and unavailable rooms leave time flagged", () => {
+  const w = seed("no-indoor"),
+    f = example(w.school);
+  w.items.forEach((a) => {
+    a.groupSize = undefined;
+  });
+  const preview = previewDay(w, f, date);
+  assert.deepEqual(preview.breakdown, {
+    indoors: 0,
+    shifted: 65,
+    remaining: 30,
+    participantMinutes: null,
+    withoutSize: 2,
+  });
+  assert.equal(previewDay(w, { ...f, hours: [] }, date).breakdown, null);
+});
+
+test("reducing intensity alone earns no reduction in outdoor minutes", () => {
+  const w = seed("no-indoor");
+  w.items = [on(w.items, date)[0]];
+  const f = example(w.school);
+  const preview = previewDay(
+    w,
+    {
+      ...f,
+      hours: f.hours.map((hour) => ({ ...hour, aqi: 125 })),
+    },
+    date,
+  );
+  assert.equal(preview.rows[0].p.action, "Reduce intensity");
+  assert.equal(preview.breakdown?.participantMinutes, 0);
+  assert.equal(preview.breakdown?.remaining, 30);
+  assert.equal(preview.preserved, 0);
+});
+
+test("only paired observations count and older unresolved reports remain visible", () => {
+  const records = seed("respiratory").prevention!;
+  const summary = preventionSummary(records, date);
+  assert.deepEqual(
+    [
+      summary.checked,
+      summary.reported,
+      summary.matched,
+      summary.previous,
+      summary.current,
+    ],
+    [4, 2, 4, 1, 2],
+  );
+  const historical = { ...records[1], referred: false };
+  const future = { ...historical, date: "2026-12-29" };
+  const filtered = preventionSummary(
+    [historical, future, { ...records[6], observation: "unknown" }],
+    date,
+  );
+  assert.deepEqual(filtered.open, [historical.date]);
+  assert.equal(filtered.matched, 0);
+  assert.equal(filtered.checked, 0);
 });

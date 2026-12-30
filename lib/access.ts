@@ -6,6 +6,7 @@ export function authorize(role: string, op: string) {
         "read",
         "digest",
         "prevention",
+        "outcome",
         "save",
         "remove",
         "decide",

@@ -925,8 +925,13 @@
 }
 .publicWorkflowGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+@media (max-width: 720px) {
+  .publicWorkflowGrid {
+    grid-template-columns: 1fr;
+  }
 }
 .publicWorkflowGrid article {
   display: flex;

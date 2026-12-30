@@ -1,4 +1,5 @@
 "use client";
+import { ImpactBreakdown } from "@/components/ImpactBreakdown";
 import {
   Table,
   TableHeader,
@@ -627,7 +628,11 @@ export function Impact({ w, f, date }: ScheduleProps) {
   const active = w.history.filter(
     (h) => h.before.date === date && h.status !== "Undone",
   );
-  const { approved, totals, missing, originalMissing } = impact(w, f, date);
+  const { approved, totals, missing, originalMissing, breakdown } = impact(
+    w,
+    f,
+    date,
+  );
   const precautionChanges = approved.filter(
     (h) => h.before.extraPrecautions && h.after,
   );
@@ -693,6 +698,9 @@ export function Impact({ w, f, date }: ScheduleProps) {
           {preserved} activity minutes preserved through a move indoors or a
           change of time.
         </p>
+        {!!approved.length && (
+          <ImpactBreakdown data={breakdown} demo={!!w.demo} />
+        )}
         {precautionChanges.length > 0 && (
           <div className="flex flex-col gap-3 rounded-2xl bg-accent-50 p-4">
             <h3>Extra respiratory precautions</h3>
