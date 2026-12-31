@@ -10,6 +10,15 @@ import {
   signature,
 } from "./engine";
 
+// Scope temporary room exclusions to this proposal and its approval snapshot.
+function availableSchool(w: Workspace, excludedRooms: string[]) {
+  if (!excludedRooms.length) return w.school;
+  const rooms = w.school.rooms
+    .split(",")
+    .filter((room) => !excludedRooms.includes(room.trim()));
+  return { ...w.school, rooms: rooms.join(",") };
+}
+
 // Reserve each selected change before looking for the next one. Working
 // with just this day's occurrences keeps the underlying series untouched.
 export function previewDay(
@@ -17,10 +26,12 @@ export function previewDay(
   f: Forecast,
   date: string,
   excluded = new Set<string>(),
+  excludedRooms: string[] = [],
 ) {
   const events = on(w.items, date);
   const working: Workspace = {
     ...w,
+    school: availableSchool(w, excludedRooms),
     items: events.map((a) => ({ ...a, weekly: false, skip: [] })),
   };
   const queue = events
@@ -76,13 +87,19 @@ export function approveDay(
   f: Forecast,
   date: string,
   choices: { id: string; preview: string }[],
+  excludedRooms: string[] = [],
 ) {
   if (
     !choices.length ||
     new Set(choices.map((c) => c.id)).size !== choices.length
   )
     throw Error("Choose distinct activities");
-  const draft = { ...w, items: [...w.items], history: [...w.history] };
+  const draft = {
+    ...w,
+    school: availableSchool(w, excludedRooms),
+    items: [...w.items],
+    history: [...w.history],
+  };
   for (const { id, preview } of choices)
     decide(draft, f, id, date, true, preview);
   w.items = draft.items;

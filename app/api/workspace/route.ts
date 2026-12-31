@@ -58,6 +58,7 @@ const command = z.discriminatedUnion("op", [
   z.object({ op: z.enum(["undo", "publish", "withdraw"]), id }),
   z.object({
     op: z.literal("approveDay"),
+    excludedRooms: z.array(z.string().max(300)).max(150).optional(),
     date: z.iso.date(),
     choices: z
       .array(z.object({ id, preview: z.string().max(5000) }))
@@ -239,6 +240,7 @@ export async function POST(r: Request) {
           await forecast(w.school, w.demo, true),
           c.date,
           c.choices,
+          c.excludedRooms,
         );
       if (c.op === "decide")
         decide(

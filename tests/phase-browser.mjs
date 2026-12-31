@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 const browser = await chromium.launch({
@@ -21,6 +22,37 @@ const errors = [];
 p.on("pageerror", (e) => errors.push(e.message));
 try {
   await p.goto(base + "/replay");
+  await see("another 1,890 flagged minutes");
+  if (!desktop) {
+    await p.setViewportSize({ width: 320, height: 800 });
+    await fit();
+    const count = p.getByText("5,985", { exact: true });
+    const lines = await count.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    });
+    assert.equal(lines, 1, "The flagged minute total fits on one line");
+    await p.setViewportSize({ width: 390, height: 844 });
+  }
+  await fit();
+  const downloading = p.waitForEvent("download");
+  await click("Download daily CSV");
+  const csv = await readFile(await (await downloading).path(), "utf8");
+  const rows = csv.trim().split(/\r?\n/).slice(1);
+  assert.equal(rows.length, 65);
+  assert.equal(rows.reduce((sum, row) => sum + Number(row.split(",")[6]), 0), 4095);
+  await click("Nov");
+  await see("Adding the hall for PE makes no difference");
+  await p.getByText("Pause changes throughout November").click();
+  await see("another 945 flagged minutes");
+  await p.getByText("Pause changes throughout November").click();
+  await click("Full season");
+  await click("Inspect 2 Sep with indoor PE");
+  await see("155 → 20 flagged outdoor minutes");
+  await p.getByText("Main hall suitable for PE").click();
+  await see("155 → 65 flagged outdoor minutes");
+  console.log("Season comparison, daily CSV and drill-down passed");
   await click("Heavy smog");
   await see("155 → 155 flagged outdoor minutes");
   await fit();
@@ -65,6 +97,14 @@ try {
   assert.equal(await gym.getByRole("row", { name: "Tue" }).getAttribute("aria-selected"), "true");
   await click("Close settings");
   console.log("Room blocks saved and restored");
+  await click("Preview day plan");
+  const hall = p.getByRole("dialog").getByText("Main hall", { exact: true });
+  await hall.click();
+  await see("65 fewer min");
+  await fit();
+  await click("Approve 2 changes");
+  await see("1 still to review");
+  await p.goto(base + "/planner?demo");
   await click("Preview day plan");
   await click("Approve 3 changes");
   await see("All reviews complete");

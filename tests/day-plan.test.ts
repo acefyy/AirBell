@@ -68,6 +68,22 @@ test("coordinated changes share the calendar, preserve series and undo individua
   assert.deepEqual(impact(w, f, date).totals, [95, 45]);
   authorize("teacher", "approveDay");
 });
+test("a failed hall check recalculates the plan and is verified at approval without editing school rooms", () => {
+  const w = seed();
+  const f = example(w.school);
+  const rooms = w.school.rooms;
+  const original = previewDay(w, f, date);
+  const excluded = ["Main hall"];
+  const revised = previewDay(w, f, date, new Set(), excluded);
+  assert.equal(revised.after, 30);
+  assert.throws(() => approveDay(w, f, date, original.choices, excluded));
+  assert.equal(w.history.length, 0);
+  approveDay(w, f, date, revised.choices, excluded);
+  assert.equal(w.school.rooms, rooms);
+  assert.equal(impact(w, f, date).totals[1], 30);
+  assert.ok(w.history.every((h) => !h.policy.rooms.includes("Main hall")));
+});
+
 test("high priority gets the first slot and reserved rooms cannot be assigned twice", () => {
   const w = seed(),
     f = example(w.school);

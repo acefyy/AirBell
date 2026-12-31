@@ -1,4 +1,5 @@
 import { InfoPage } from "@/components/InfoPage";
+import { seasonReplay } from "@/lib/replay";
 import { Replay } from "@/components/Replay";
 import { FlightLink } from "@/components/PageFlight";
 import { DirectionProvider } from "@/components/foundations/direction/direction";
@@ -14,11 +15,11 @@ export default function ReplayPage() {
   return (
     <DirectionProvider locale="en-US">
       <InfoPage
-        title="One school day, 65 forecasts"
-        intro="What happens to assembly, PE and recess on a smoggy day? Pick a weekday, then change the available rooms or local rules."
+        title="Can a later start beat the smog?"
+        intro="We ran the same fictional timetable against 65 weekdays of archived air quality estimates in Lahore. See when a later start helps and when a school needs another option."
       >
         <div className="mt-6">
-          <Replay />
+          <Replay season={seasonReplay()} />
         </div>
         <section>
           <h2>Try a day plan</h2>

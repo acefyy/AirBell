@@ -4,6 +4,29 @@ AirBell helps schools decide when to hold outdoor activities. It checks the time
 
 ![AirBell showing the hourly forecast, three activities awaiting review and open times for the week at a fictional school](docs/overview.png)
 
+## Environmental Development · Can schools just move recess later?
+
+In November 2024, smog-related school closures disrupted learning for almost 16 million children in Punjab, according to [UNICEF Pakistan](https://www.unicef.org/pakistan/press-releases/over-11-million-children-under-5-peril-they-breathe-toxic-air-punjab-pakistan-unicef). On days when schools can open, staff still need to decide what to do with each outdoor session.
+
+In our Lahore simulation, changing start times alone removed **20 of 9,845 flagged outdoor minutes** across 65 weekdays. The school’s biggest decision was whether it could use a suitable indoor space. The replay lets you challenge that assumption.
+
+| Timetable | Flagged outdoor minutes with November changes paused | Without the simulated pause |
+| --- | ---: | ---: |
+| Original | 9,845 | 9,845 |
+| Change times only | 9,825 | 9,825 |
+| Add hall for assembly and gym for football | 5,985 | 4,095 |
+| Also allow PE in the hall | 4,095 | 1,260 |
+
+Each row uses the same fictional schedule, staff conflicts and hourly estimates. The pause freezes the original schedule for November as a stress test. It makes no assumptions about actual attendance. The totals describe scheduling opportunities, with no measured change in personal exposure or health.
+
+1. Open the [season comparison](http://localhost:3000/replay). Select **Nov** and toggle the simulated pause. Download the daily CSV to check the totals.
+2. Choose **Full season** and **Inspect 2 Sep with indoor PE**. Turn off **Main hall suitable for PE**. The 45-minute PE period returns to the flagged total. Recess still needs a decision in both cases.
+3. In the [school demo](http://localhost:3000/planner?demo), open **Preview day plan**. Exclude **Main hall** to simulate a failed room check. Approve the remaining changes and print the brief. The assembly stays under review.
+
+The [comparison code](lib/replay.ts) runs the same [day planner](lib/day-plan.ts) as the school workspace. Run `npm test` to reproduce the archive totals and check approval behavior.
+
+[Environmental Development pitch and demo sequence](docs/pitch.md) · [Methods and archive](#lahore-replay-and-implementation-checks) · [Development credits](docs/guide.md#project-notes)
+
 ## What to try first
 
 | Track | Try it locally | What to check |

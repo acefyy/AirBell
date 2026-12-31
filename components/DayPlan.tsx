@@ -41,6 +41,7 @@ export function DayPlan({
   close: () => void;
 }) {
   const [excluded, setExcluded] = useState(new Set<string>());
+  const [excludedRooms, setExcludedRooms] = useState<string[]>([]);
   const [saving, wait] = useState(false);
   const {
     rows,
@@ -51,7 +52,15 @@ export function DayPlan({
     preserved,
     missingMinutes,
     breakdown,
-  } = useMemo(() => previewDay(w, f, date, excluded), [w, f, date, excluded]);
+  } = useMemo(
+    () => previewDay(w, f, date, excluded, excludedRooms),
+    [w, f, date, excluded, excludedRooms],
+  );
+  const rooms = [
+    ...new Set(rows.map(({ a }) => a.alternative).filter(Boolean)),
+  ].filter((room) =>
+    w.school.rooms.split(",").some((name) => name.trim() === room),
+  );
   const n = choices.length;
   const all = rows.every((r) => r.included || !r.p.after);
   return (
@@ -117,6 +126,35 @@ export function DayPlan({
               </p>
             )}
           </div>
+          {rooms.length > 0 && (
+            <fieldset className="min-w-0 flex flex-col gap-2">
+              <legend className="text-body-medium">
+                Exclude rooms from this plan
+              </legend>
+              <p className="text-body-2-regular text-text-secondary">
+                If a room fails a local check, select it to recalculate
+                alternatives for this plan only.
+              </p>
+              <div className="flex flex-wrap gap-3 wrap-anywhere">
+                {rooms.map((room) => (
+                  <Checkbox
+                    key={room}
+                    isDisabled={saving}
+                    isSelected={excludedRooms.includes(room)}
+                    onChange={(checked) =>
+                      setExcludedRooms(
+                        checked
+                          ? [...excludedRooms, room]
+                          : excludedRooms.filter((name) => name !== room),
+                      )
+                    }
+                  >
+                    {room}
+                  </Checkbox>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div className="flex items-center justify-between gap-2">
             <Checkbox
               isSelected={all && n > 0}
@@ -225,7 +263,8 @@ export function DayPlan({
           disabled={saving || n === 0 || n > 200}
           onClick={async () => {
             wait(true);
-            if (await run({ op: "approveDay", date, choices })) close();
+            if (await run({ op: "approveDay", date, choices, excludedRooms }))
+              close();
             else wait(false);
           }}
         >

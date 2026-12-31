@@ -3,7 +3,7 @@ import { historyWeeks } from "../lib/prevention";
 import { preventionRecord } from "../lib/model";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { replay } from "../lib/replay";
+import { replay, seasonReplay, compareSeason } from "../lib/replay";
 import { periodResults, recordOutcome } from "../lib/results";
 import { previewDay, approveDay } from "../lib/day-plan";
 import { seed, on } from "../lib/model";
@@ -25,6 +25,41 @@ test("Lahore replay separates restrictions, room availability and real archive c
       replay("2024-11-15", false, false).after,
   );
   assert.throws(() => replay("2024-12-01", true, false));
+});
+
+test("season totals reconcile daily scenarios, paused days and incomplete coverage", () => {
+  const days = seasonReplay();
+  const active = compareSeason(days, false);
+  const paused = compareSeason(days, true);
+  assert.equal(days.length, 65);
+  assert.equal(active.covered, 65);
+  assert.deepEqual(
+    [active.original, active.timing, active.combined, active.expanded],
+    [9845, 9825, 4095, 1260],
+  );
+  assert.deepEqual(
+    [paused.original, paused.timing, paused.combined, paused.expanded],
+    [9845, 9825, 5985, 4095],
+  );
+  for (const row of paused.rows.filter((row) => row.paused)) {
+    assert.equal(row.expanded, row.original);
+    assert.equal(row.combined, row.original);
+    assert.equal(row.timing, row.original);
+  }
+  const missing = compareSeason(
+    [
+      {
+        ...days[0],
+        original: null,
+        timing: null,
+        combined: null,
+        expanded: null,
+      },
+    ],
+    false,
+  );
+  assert.equal(missing.covered, 0);
+  assert.equal(missing.original, 0);
 });
 
 test("overlaps require distinct assigned classes and staff with no shared resources", () => {

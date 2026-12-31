@@ -131,8 +131,8 @@ export default function Home() {
               <RiWindyLine aria-hidden />
               <h3>Replay a smog season</h3>
               <p>
-                See how one school timetable changes across 65 weekdays in
-                Lahore using archived air quality estimates from 2024.
+                Would changing the time be enough? Compare four plans for 65
+                weekdays in Lahore, from a fixed timetable to indoor PE.
               </p>
               <FlightLink href="/replay">
                 Explore the Lahore replay <ArrowRight aria-hidden />

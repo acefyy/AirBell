@@ -4,21 +4,26 @@ This is a proposed evaluation. No school, translator or clinical reviewer has en
 
 ## A 15-minute staff walkthrough
 
-Ask a coordinator to complete the following tasks without coaching. Note where they pause, what they expect and what they actually do.
+Start the app using the [demo setup instructions](../README.md#run-the-demo). Open a fresh [standard demo](http://localhost:3000/planner?demo) for each coordinator. If possible, run one session on a desktop and another on a phone. Share only the prompts below and give the coordinator time to work without coaching.
 
-1. Open the standard demo. Remove PE from the proposed changes. Ask which activity now uses noon and why.
-2. Approve the two remaining changes. Print the brief and identify the remaining flagged activity.
-3. In Impact, record that the assembly ran only after staff checked the hall. Mark recess as cancelled. Ask what the scheduled reduction means when a session was cancelled.
-4. Select Heavy smog in the Lahore replay. Ask why the planner pauses. Try Changing conditions, then disable indoor rooms.
-5. Start the respiratory demo. Ask staff to explain the two clubs, record a fictional report, assign a role and show which action still needs follow-up.
+1. **Plan the day (3 min).** Keep Grade 6 PE under review and approve the two other proposed changes. Which activity moved to noon?
+2. **Brief staff (2 min).** Open the printable daily brief. Which activity still needs a decision?
+3. **Update families (5 min).** Publish a fictional notice and open its link. Record that morning recess was cancelled. Find the notice that needs attention, publish a correction, and verify the message at the original link.
+4. **Block the hall (3 min).** Set Main hall as unavailable on two dates and every Tuesday. Save and reopen settings to confirm the dates and weekday were kept.
+5. **Debrief (2 min).** Ask where the coordinator hesitated and which step they would find hardest on a busy school morning.
 
-| Task | Completed unaided | Time | Confusing wording or barrier | Change requested |
+For the facilitator, morning recess should move to noon, and Grade 6 PE should still need review. The original notice link should show an outdated warning after the cancellation and show the cancellation after the correction is published. A successful room setup shows both saved dates and Tuesday selected after settings reopen.
+
+Record the device type and viewport or browser. Mark each task as unaided, assisted, or incomplete. Record the first barrier and what the coordinator expected to happen.
+
+| Task | Outcome | Time | First barrier | Expected behavior |
 | --- | --- | --- | --- | --- |
-| Schedule | | | | |
-| Brief | | | | |
-| Outcomes | | | | |
-| Replay | | | | |
-| Prevention | | | | |
+| Plan the day | | | | |
+| Brief staff | | | | |
+| Update families | | | | |
+| Block the hall | | | | |
+
+If time allows, test the [Lahore replay](http://localhost:3000/replay) and ask why the planner pauses under Heavy smog. In the [respiratory demo](http://localhost:3000/planner?demo=respiratory), ask staff to assign a fictional follow-up and show where it remains open.
 
 ## Two-week school trial
 
