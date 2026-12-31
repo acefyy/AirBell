@@ -5,9 +5,6 @@ import {
   RiAddLine,
   RiArrowLeftSLine,
   RiArrowRightLine,
-  RiFlagLine,
-  RiMapPinLine,
-  RiTimeLine,
 } from "@remixicon/react";
 import { monthWeeks } from "@/lib/calendar";
 import { measure, needsReview } from "@/lib/engine";
@@ -17,12 +14,20 @@ import { cx } from "@/utils/cx";
 import { Button } from "./ui";
 import { Modal, ModalHeader, ModalBody } from "./base/modal/modal";
 import {
+  ActivityTable,
   filterActivities,
   type ScheduleFilter,
   type ScheduleProps,
 } from "./Schedule";
 
-const chipLimit = 2;
+import {
+  Table,
+  TableHeader,
+  TableColumn,
+  TableBody,
+  TableRow,
+  TableCell,
+} from "@/components/base/table/table";
 const fullDate = "cccc, LLLL d, yyyy";
 
 type Occurrence = {
@@ -51,57 +56,10 @@ function describe(
       : risk || peak === null || w.school.restriction
         ? "Reviewed"
         : "Below review threshold",
-    style: a.outdoor ? tone(peak) : "month-indoor",
+    style: tone(peak),
     actionNeeded,
     incomplete: peak === null,
   };
-}
-
-function OccurrenceButton({
-  event,
-  open,
-  compact = false,
-  inDialog = false,
-}: {
-  event: Occurrence;
-  open: () => void;
-  compact?: boolean;
-  inDialog?: boolean;
-}) {
-  const { a, environment, aqi, review, style, actionNeeded } = event;
-  const details = a.outdoor ? `${environment}, ${aqi}, ${review}` : environment;
-  return (
-    <button
-      type="button"
-      className={cx("month-event", style, compact && "month-event-compact")}
-      title={`${a.name} · ${a.start} to ${a.end} · ${a.type} · ${details}`}
-      aria-label={`${a.name}, ${a.start} to ${a.end}, ${a.type}, ${details}`}
-      aria-haspopup={inDialog ? undefined : "dialog"}
-      onClick={open}
-    >
-      <strong>{a.name}</strong>
-      <span className="month-event-meta">
-        <span className="month-event-time">
-          <time>{a.start}</time>
-          {!compact && (
-            <>
-              {" "}
-              to <time>{a.end}</time>
-            </>
-          )}
-        </span>
-        {compact ? (
-          <>
-            <span>{a.outdoor ? aqi : environment}</span>
-            {actionNeeded && <span className="month-event-review">Review</span>}
-          </>
-        ) : (
-          <span>· {a.type}</span>
-        )}
-      </span>
-      {!compact && <span>{details}</span>}
-    </button>
-  );
 }
 
 type Overlay = { date: string; id?: string; fromList?: boolean };
@@ -134,20 +92,20 @@ export function Month({
         value,
         inMonth: d.month === month.month,
         open: w.school.days.includes(d.weekday),
-        pending: activities.filter((a) => needsReview(a, w, f)).length,
-        events: filterActivities(activities, filter, w, f).map((a) =>
-          describe(a, w, f),
-        ),
+        events: filterActivities(activities, filter, w, f),
       };
     }),
   );
   const days = weeks.flat();
   const currentMonth = days.filter((d) => d.inMonth);
-  const monthCount = currentMonth.reduce((total, d) => total + d.pending, 0);
+  const monthCount = currentMonth.reduce(
+    (total, d) => total + d.events.filter((a) => needsReview(a, w, f)).length,
+    0,
+  );
   const selected = days.find((d) => d.value === date)!;
   const overlayDay = overlay && days.find((d) => d.value === overlay.date);
-  const event =
-    overlayDay && overlayDay.events.find(({ a }) => a.id === overlay?.id);
+  const activity = overlayDay?.events.find((a) => a.id === overlay?.id);
+  const event = activity && describe(activity, w, f);
   const close = () => setOverlay(undefined);
   const noEvents =
     filter === "all"
@@ -155,180 +113,130 @@ export function Month({
       : "No activities match this filter";
 
   return (
-    <section className="month-panel" aria-labelledby="month-title">
-      <header className="month-header">
-        <div className="month-heading">
-          <h2 id="month-title" aria-live="polite">
-            {month.toFormat("LLLL yyyy")}
-          </h2>
-          <div className="month-location">
-            <span>
-              <RiMapPinLine aria-hidden /> {w.school.city}
-            </span>
-            <span>
-              <RiTimeLine aria-hidden /> {w.school.zone}
-            </span>
-          </div>
-        </div>
-        <span className="month-summary" data-pending={monthCount > 0}>
-          <RiFlagLine aria-hidden />
-          {monthCount === 0
-            ? "No pending reviews"
-            : `${monthCount} to review this month`}
-        </span>
+    <section className="panel @container" aria-labelledby="month-title">
+      <header className="row spread wrap">
+        <h2 id="month-title" aria-live="polite">
+          {month.toFormat("LLLL yyyy")}
+        </h2>
+        <small>{monthCount} to review this month</small>
       </header>
-
       {!currentMonth.some((d) => d.events.length) && (
-        <p className="month-empty" role="status">
-          {noEvents} this month.
-        </p>
+        <p role="status">{noEvents} this month.</p>
       )}
-
-      <div role="table" aria-labelledby="month-title" className="month-table">
-        <div role="row" className="month-week month-weekdays">
+      <Table
+        aria-label={month.toFormat("LLLL yyyy")}
+        className="month-calendar"
+      >
+        <TableHeader>
           {weeks[0].map(({ d }) => (
-            <div
-              role="columnheader"
-              aria-label={d.toFormat("cccc")}
+            <TableColumn
               key={d.weekday}
+              id={d.weekday}
+              isRowHeader={d.weekday === 1}
+              aria-label={d.toFormat("cccc")}
             >
               {d.toFormat("ccc")}
-            </div>
+            </TableColumn>
           ))}
-        </div>
-        {weeks.map((week) => (
-          <div role="row" className="month-week" key={week[0].value}>
-            {week.map(({ d, value, inMonth, open, pending, events }) => {
-              const label = d.toFormat(fullDate);
-              const more = events.length - chipLimit;
-              const openList = () => setOverlay({ date: value });
-              return (
-                <div
-                  role="cell"
-                  className="month-day"
-                  data-adjacent={!inMonth || undefined}
-                  data-selected={value === date || undefined}
-                  key={value}
-                >
-                  <div className="month-day-header">
-                    <button
-                      type="button"
-                      className="month-date"
-                      aria-label={`Select ${label}`}
-                      aria-current={value === now ? "date" : undefined}
-                      aria-pressed={value === date}
-                      onClick={() => select(value)}
-                    >
-                      {d.day}
-                    </button>
-                    {pending > 0 && (
-                      <button
-                        type="button"
-                        className="month-day-review"
-                        aria-label={`Review ${pending} ${pending === 1 ? "activity" : "activities"} on ${label}`}
-                        title={`${pending} to review`}
-                        onClick={() => review(value)}
-                      >
-                        <RiFlagLine aria-hidden />{" "}
-                        {pending > 99 ? "99+" : pending}
-                      </button>
+        </TableHeader>
+        <TableBody>
+          {weeks.map((week) => (
+            <TableRow
+              key={week[0].value}
+              id={week[0].value}
+              textValue={week[0].value}
+            >
+              {week.map(({ d, value, inMonth, events }) => {
+                const label = d.toFormat(fullDate);
+                const count = events.length;
+                const title =
+                  count + (count === 1 ? " activity" : " activities");
+                return (
+                  <TableCell
+                    key={value}
+                    data-adjacent={!inMonth || undefined}
+                    className={cx(
+                      !inMonth && "text-text-tertiary",
+                      date === value && "bg-accent-50",
                     )}
-                    {open && (
-                      <button
-                        type="button"
-                        className="month-add"
-                        aria-label={`Add activity for ${label}`}
-                        title="Add activity"
-                        onClick={() => add(value)}
+                  >
+                    <div className="flex flex-col items-center">
+                      <Button
+                        size="small"
+                        variant={value === date ? "primary" : "ghost"}
+                        className={cx(
+                          "w-8 min-w-0 px-0",
+                          value !== date && "bg-transparent",
+                          value !== date &&
+                            (inMonth
+                              ? "text-text-primary"
+                              : "text-text-tertiary"),
+                          value === now &&
+                            value !== date &&
+                            "ring-1 ring-inset ring-accent-600",
+                        )}
+                        aria-label={"Select " + label}
+                        aria-current={value === now ? "date" : undefined}
+                        aria-pressed={date === value}
+                        onClick={() => select(value)}
                       >
-                        <RiAddLine aria-hidden />
-                      </button>
-                    )}
-                  </div>
-                  <div className="month-chips">
-                    {events.slice(0, chipLimit).map((event) => (
-                      <OccurrenceButton
-                        event={event}
-                        key={event.a.id}
-                        compact
-                        open={() => setOverlay({ date: value, id: event.a.id })}
-                      />
-                    ))}
-                    {more > 0 && (
-                      <button
-                        type="button"
-                        className="month-more"
-                        aria-label={`+${more} more activities on ${label}`}
-                        aria-haspopup="dialog"
-                        onClick={openList}
-                      >
-                        +{more} more
-                      </button>
-                    )}
-                  </div>
-                  {events.length > 0 && (
-                    <button
-                      type="button"
-                      className="month-compact-count"
-                      aria-label={`See ${events.length} ${events.length === 1 ? "activity" : "activities"} on ${label}`}
-                      aria-haspopup="dialog"
-                      onClick={openList}
-                    >
-                      +{events.length}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-
-      <div className="month-selection">
-        <div className="month-selection-header">
-          <div>
-            <h3>{selected.d.toFormat("cccc, LLLL d")}</h3>
-            <small>
-              {selected.events.length}{" "}
-              {selected.events.length === 1 ? "activity" : "activities"}
-              {filter !== "all" && " shown"}
-            </small>
-          </div>
-          <div className="row wrap">
-            {selected.open && (
-              <Button
-                size="small"
-                leadingIcon={RiAddLine}
-                onClick={() => add(date)}
-              >
-                Add for this day
-              </Button>
-            )}
+                        {d.day}
+                      </Button>
+                      {count > 0 && (
+                        <Button
+                          size="small"
+                          variant="ghost"
+                          className="max-w-full min-w-0 bg-transparent px-0 text-accent-600"
+                          aria-label={"See " + title + " on " + label}
+                          aria-haspopup="dialog"
+                          onClick={() => setOverlay({ date: value })}
+                        >
+                          <span className="@max-[720px]:hidden">{title}</span>
+                          <span className="@[720px]:hidden">+{count}</span>
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                );
+              })}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <div className="row spread wrap border-t border-separator-border pt-4">
+        <h3>{selected.d.toFormat("cccc, LLLL d")}</h3>
+        <div className="row wrap">
+          {selected.open && (
             <Button
               size="small"
-              variant="ghost"
-              trailingIcon={RiArrowRightLine}
-              onClick={() => openDay(date)}
+              leadingIcon={RiAddLine}
+              onClick={() => add(date)}
             >
-              Open day agenda
+              Add for this day
             </Button>
-          </div>
-        </div>
-        <div className="month-selection-events">
-          {selected.events.length ? (
-            selected.events.map((event) => (
-              <OccurrenceButton
-                key={event.a.id}
-                event={event}
-                open={() => setOverlay({ date, id: event.a.id })}
-              />
-            ))
-          ) : (
-            <p>{noEvents} for this day.</p>
           )}
+          <Button
+            size="small"
+            variant="ghost"
+            trailingIcon={RiArrowRightLine}
+            onClick={() => openDay(date)}
+          >
+            Open day agenda
+          </Button>
         </div>
       </div>
-
+      {selected.events.length ? (
+        <ActivityTable
+          label="Selected day"
+          action="View"
+          items={selected.events}
+          w={w}
+          f={f}
+          open={(a) => setOverlay({ date, id: a.id })}
+        />
+      ) : (
+        <p>{noEvents} for this day.</p>
+      )}
       {overlayDay && (
         <Modal isOpen size="md" onOpenChange={(open) => !open && close()}>
           <ModalHeader
@@ -430,22 +338,20 @@ export function Month({
               </div>
             ) : (
               <div className="month-detail">
-                <div className="month-event-list">
-                  {overlayDay.events.map((event) => (
-                    <OccurrenceButton
-                      key={event.a.id}
-                      event={event}
-                      inDialog
-                      open={() =>
-                        setOverlay({
-                          date: overlayDay.value,
-                          id: event.a.id,
-                          fromList: true,
-                        })
-                      }
-                    />
-                  ))}
-                </div>
+                <ActivityTable
+                  label="Activities"
+                  action="View"
+                  items={overlayDay.events}
+                  w={w}
+                  f={f}
+                  open={(a) =>
+                    setOverlay({
+                      date: overlayDay.value,
+                      id: a.id,
+                      fromList: true,
+                    })
+                  }
+                />
                 <Button
                   onClick={() => {
                     close();

@@ -32,7 +32,7 @@ import {
 } from "@/components/base/table/table";
 import { day, on, shift } from "@/lib/model";
 import { previewDay } from "@/lib/day-plan";
-import { measure } from "@/lib/engine";
+import { measure, impact as dayImpact } from "@/lib/engine";
 import { cx } from "@/utils/cx";
 import { ForecastChart } from "./Forecast";
 import { WindowFinder } from "./WindowFinder";
@@ -71,7 +71,6 @@ export function Overview({
   openPlan,
   add,
   addActivity,
-  approved,
   printBrief,
   notify,
   impact,
@@ -80,13 +79,17 @@ export function Overview({
   openPlan: () => void;
   add: (date: string, start: string, end: string) => void;
   addActivity: () => void;
-  approved: number;
   printBrief: () => void;
   notify?: () => void;
   impact: () => void;
 }) {
   const [view, select] = useState("Activities");
-  const outside = on(w.items, date).filter((a) => a.outdoor);
+  const { approved: changes, totals, breakdown } = dayImpact(w, f, date);
+  const approved = changes.length;
+  const revised = new Map(changes.map((h) => [h.after!.id, h.before]));
+  const activities = on(w.items, date).filter(
+    (a) => a.outdoor || revised.has(a.id),
+  );
   const { rows, choices, before, incomplete } = previewDay(w, f, date);
   const count = rows.length;
   const proposals = new Map(rows.map(({ a, p }) => [a.id, p]));
@@ -95,22 +98,28 @@ export function Overview({
       (count === 1 ? " activity needs review" : " activities need review")
     : approved
       ? "All reviews complete"
-      : outside.length
+      : activities.length
         ? "No pending reviews"
         : "No outdoor activities";
   const message = w.school.restriction
     ? "Check the local restriction before deciding what can go ahead."
     : incomplete
       ? "Some forecast hours are missing. Check outdoor plans with staff."
-      : !outside.length
-        ? approved
-          ? "There are no activities left outdoors for this day."
-          : "Add an activity to check it against the air quality forecast."
-        : before
-          ? before +
-            (before === 1 ? " minute" : " minutes") +
-            " outdoors at or above the school’s air quality limit."
-          : "The forecast is below the school’s review limit for your outdoor plans.";
+      : approved && breakdown && totals[0] > totals[1]
+        ? "Planned outdoor time at or above the school limit fell from " +
+          totals[0] +
+          " to " +
+          totals[1] +
+          " minutes."
+        : !activities.length
+          ? "Add an activity to check it against the air quality forecast."
+          : !activities.some((a) => a.outdoor)
+            ? "All outdoor activities have moved indoors."
+            : before
+              ? before +
+                (before === 1 ? " minute" : " minutes") +
+                " outdoors at or above the school’s air quality limit."
+              : "The forecast is below the school’s review limit for your outdoor plans.";
   const next =
     view === "Forecast"
       ? Array.from({ length: 6 }, (_, i) => shift(date, i + 1))
@@ -127,7 +136,7 @@ export function Overview({
             alt=""
             fill
             sizes="(min-width: 640px) 50vw, 0px"
-            className="object-cover object-right"
+            className="object-cover object-right mask-l-from-70% mask-l-to-100%"
           />
           <div className="absolute inset-0 bg-linear-to-r from-accent-50 via-accent-50/75 via-25% to-transparent to-75%" />
         </div>
@@ -163,8 +172,8 @@ export function Overview({
                   )}
                 </>
               ) : (
-                <Button onClick={outside.length ? timetable : addActivity}>
-                  {outside.length ? "View timetable" : "Add activity"}
+                <Button onClick={activities.length ? timetable : addActivity}>
+                  {activities.length ? "View timetable" : "Add activity"}
                 </Button>
               ))}
           </div>
@@ -208,7 +217,7 @@ export function Overview({
             </SegmentedControlItem>
           ))}
         </SegmentedControl>
-        {view === "Activities" && outside.length > 0 && (
+        {view === "Activities" && activities.length > 0 && (
           <>
             <Button
               iconOnly
@@ -232,7 +241,9 @@ export function Overview({
       {view === "Activities" && (
         <section className="panel @container max-sm:gap-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="@max-[285px]:text-body-medium">Outdoor activities</h2>
+            <h2 className="@max-[285px]:text-body-medium">
+              {approved ? "Updated schedule" : "Outdoor activities"}
+            </h2>
             <Button
               size="small"
               variant="ghost"
@@ -243,12 +254,12 @@ export function Overview({
               Timetable
             </Button>
           </div>
-          {outside.length ? (
+          {activities.length ? (
             <Table
-              aria-label="Outdoor schedule"
+              aria-label={approved ? "Updated schedule" : "Outdoor schedule"}
               className="@max-[540px]:[&_thead]:sr-only"
               onRowAction={(id) => {
-                const activity = outside.find((a) => a.id === id);
+                const activity = activities.find((a) => a.id === id);
                 if (activity) edit(activity);
               }}
             >
@@ -256,20 +267,33 @@ export function Overview({
                 <TableColumn isRowHeader>Activity</TableColumn>
                 <TableColumn className="@max-[540px]:hidden">Time</TableColumn>
                 <TableColumn className="@max-[540px]:hidden">
-                  Suggested plan
+                  {approved ? "Plan" : "Suggested plan"}
                 </TableColumn>
                 <TableColumn aria-label="Edit activity" />
               </TableHeader>
               <TableBody>
-                {outside.map((a) => {
+                {activities.map((a) => {
                   const proposal = proposals.get(a.id);
                   const { peak, risk } = measure(a, w.school, f);
-                  const { icon: Action, label } = recommendation(proposal);
+                  // After a partial approval show the actual schedule. A fresh proposal
+                  // may use rooms that were excluded from the previous preview.
+                  const { icon: Action, label } =
+                    approved && proposal
+                      ? { icon: RiArrowRightSLine, label: "Awaiting review" }
+                      : recommendation(proposal);
                   const Icon = activityIcons[a.type];
+                  const original = revised.get(a.id);
                   const status =
-                    !proposal && (risk || peak === null || w.school.restriction)
-                      ? "Reviewed"
-                      : label;
+                    original && !proposal
+                      ? !a.outdoor
+                        ? "Moved to " + (a.room || "an indoor space")
+                        : original.start !== a.start
+                          ? "Moved from " + original.start
+                          : "Intensity reduced"
+                      : !proposal &&
+                          (risk || peak === null || w.school.restriction)
+                        ? "Reviewed"
+                        : label;
                   const time = a.start + "–" + a.end;
                   return (
                     <TableRow
@@ -292,14 +316,16 @@ export function Overview({
                               <span className="@min-[541px]:hidden">
                                 {time} ·{" "}
                               </span>
-                              {peak === null
-                                ? "Forecast unknown"
-                                : "Peak AQI " + peak}
+                              {!a.outdoor
+                                ? "Indoors"
+                                : peak === null
+                                  ? "Forecast unknown"
+                                  : "Peak AQI " + peak}
                             </p>
                             <p
                               className={cx(
                                 "@min-[541px]:hidden text-body-2-medium",
-                                proposal
+                                proposal || original
                                   ? "text-accent-600"
                                   : "text-text-secondary",
                               )}
@@ -316,7 +342,7 @@ export function Overview({
                         <span
                           className={cx(
                             "flex items-center gap-2 whitespace-normal wrap-anywhere text-body-medium",
-                            proposal
+                            proposal || original
                               ? "text-accent-600"
                               : "text-text-secondary",
                           )}

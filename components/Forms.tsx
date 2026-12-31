@@ -1,4 +1,12 @@
 "use client";
+import {
+  Table,
+  TableHeader,
+  TableColumn,
+  TableBody,
+  TableRow,
+  TableCell,
+} from "@/components/base/table/table";
 import { ButtonLink } from "@/components/base/buttons/button";
 import { DatePicker } from "@/components/base/date-picker/date-picker";
 import { Select, SelectItem } from "@/components/base/select/select";
@@ -18,6 +26,13 @@ import {
   SettingsModal,
   type SettingsSection,
 } from "@/components/application/settings/settings-modal";
+import {
+  AlertDialog,
+  Modal as BoardModal,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+} from "@/components/base/modal/modal";
 import { Button, Field, Modal } from "./ui";
 import {
   types,
@@ -34,6 +49,8 @@ import { summary } from "@/lib/engine";
 export type Run = (data: Record<string, unknown>) => Promise<boolean>;
 type Props = { run: Run; close: () => void; w: Workspace };
 export function Editor({ run, close, w, item }: { item: Activity } & Props) {
+  const formId = useId();
+  const [deleting, setDeleting] = useState(false);
   const original = w.items.find((b) => b.id === item.id);
   const [a, set] = useState(original ?? item);
   const [single, setSingle] = useState(false);
@@ -72,162 +89,211 @@ export function Editor({ run, close, w, item }: { item: Activity } & Props) {
     </Select>
   );
   return (
-    <Modal title={existing ? "Edit activity" : "Add activity"} close={close}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run({
-            op: "save",
-            items: [a],
-            occurrence: single ? item.date : undefined,
-          });
-        }}
-      >
-        {existing && original?.weekly && (
-          <Checkbox
-            isSelected={single}
-            onChange={(checked) => {
-              setSingle(checked);
-              set({
-                ...a,
-                date: checked ? item.date : original.date,
-                weekly: !checked,
-              });
-            }}
-          >
-            Only {day(item.date).toFormat("cccc, d LLL yyyy")}
-          </Checkbox>
-        )}
-        {field("name", "Activity name", "text", true)}
-        <Checkbox
-          isSelected={!!a.extraPrecautions}
-          onChange={(checked) =>
-            set({ ...a, extraPrecautions: checked || undefined })
-          }
+    <BoardModal
+      size="lg"
+      isOpen
+      isDismissable
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <ModalHeader title={existing ? "Edit activity" : "Add activity"} />
+      <ModalBody>
+        <form
+          id={formId}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run({
+              op: "save",
+              items: [a],
+              occurrence: single ? item.date : undefined,
+            });
+          }}
         >
-          Extra respiratory precautions
-        </Checkbox>
-        <div className="pair">
-          {select("type", "Type", types)}
-          {!single && field("date", "First date", "date", true)}
-          {field("start", "Starts", "time", true)}
-          {field("end", "Ends", "time", true)}
-          {select("intensity", "Intensity", ["Light", "Moderate", "Vigorous"])}
-          {select("priority", "Priority", ["Normal", "High"])}
-          {field("room", "Assigned space")}
-          {field("staff", "Staff member")}
-          {field("cohort", "Class or group (optional)")}
-          <small>
-            Use one consistent class and staff name per activity. Separate
-            classes with different staff can share a time if their spaces do not
-            conflict. Leave blank for school-wide events.
-          </small>
-        </div>
-        <div className="row wrap">
-          {(["outdoor", "flexible", "weekly"] as const)
-            .filter((k) => !single || k !== "weekly")
-            .map((k) => (
-              <Checkbox
-                key={k}
-                isSelected={a[k]}
-                onChange={(v) => set({ ...a, [k]: v })}
+          {existing && original?.weekly && (
+            <Checkbox
+              isSelected={single}
+              onChange={(checked) => {
+                setSingle(checked);
+                set({
+                  ...a,
+                  date: checked ? item.date : original.date,
+                  weekly: !checked,
+                });
+              }}
+            >
+              Only {day(item.date).toFormat("cccc, d LLL yyyy")}
+            </Checkbox>
+          )}
+          {field("name", "Activity name", "text", true)}
+          <div className="pair">
+            {select("type", "Type", types)}
+            {!single && field("date", "First date", "date", true)}
+            {field("start", "Starts", "time", true)}
+            {field("end", "Ends", "time", true)}
+          </div>{" "}
+          <div className="row wrap">
+            {(["outdoor", "flexible", "weekly"] as const)
+              .filter((k) => !single || k !== "weekly")
+              .map((k) => (
+                <Checkbox
+                  key={k}
+                  isSelected={a[k]}
+                  onChange={(v) => set({ ...a, [k]: v })}
+                >
+                  {k === "weekly"
+                    ? "Repeat weekly"
+                    : k === "flexible"
+                      ? "Flexible time"
+                      : "Outdoor"}
+                </Checkbox>
+              ))}
+          </div>
+          <div className="pair">
+            {" "}
+            {select("intensity", "Intensity", [
+              "Light",
+              "Moderate",
+              "Vigorous",
+            ])}
+            {select("priority", "Priority", ["Normal", "High"])}
+            {field("room", "Assigned space")}
+            {a.outdoor && (
+              <Select
+                label="Indoor alternative"
+                selectedKey={a.alternative || ""}
+                onSelectionChange={(value) =>
+                  set({ ...a, alternative: String(value ?? "") })
+                }
               >
-                {k[0].toUpperCase() + k.slice(1)}
-              </Checkbox>
-            ))}
-        </div>
-        {a.outdoor && (
-          <Select
-            label="Indoor alternative"
-            selectedKey={a.alternative || ""}
-            onSelectionChange={(value) =>
-              set({ ...a, alternative: String(value ?? "") })
+                <SelectItem id="">None</SelectItem>
+                {[
+                  ...new Set(
+                    w.school.rooms
+                      .split(",")
+                      .map((x) => x.trim())
+                      .filter(Boolean),
+                  ),
+                ].map((x) => (
+                  <SelectItem id={x} key={x}>
+                    {x}
+                  </SelectItem>
+                ))}
+              </Select>
+            )}
+          </div>{" "}
+          <Checkbox
+            isSelected={!!a.extraPrecautions}
+            onChange={(checked) =>
+              set({ ...a, extraPrecautions: checked || undefined })
             }
           >
-            <SelectItem id="">None</SelectItem>
-            {[
-              ...new Set(
-                w.school.rooms
-                  .split(",")
-                  .map((x) => x.trim())
-                  .filter(Boolean),
-              ),
-            ].map((x) => (
-              <SelectItem id={x} key={x}>
-                {x}
-              </SelectItem>
-            ))}
-          </Select>
+            Extra respiratory precautions
+          </Checkbox>
+          <details className="border-t border-separator-border pt-3">
+            <summary className="cursor-pointer text-body-medium">
+              Staff, group and notes
+              {a.staff || a.cohort || a.groupSize || a.notes
+                ? " (details added)"
+                : ""}
+            </summary>
+            <div className="mt-3 flex flex-col gap-3">
+              <div className="pair">
+                {" "}
+                {field("staff", "Staff member")}
+                {field("cohort", "Class or group (optional)")}
+              </div>
+              <small>
+                Leave the group blank for school-wide activities. Use the same
+                names across activities to help detect conflicts.
+              </small>
+              <Field
+                label="Group size including staff (optional)"
+                type="number"
+                min={1}
+                max={100000}
+                step={1}
+                value={a.groupSize ?? ""}
+                onChange={(e) =>
+                  set({
+                    ...a,
+                    groupSize: e.target.value
+                      ? e.target.valueAsNumber
+                      : undefined,
+                  })
+                }
+              />
+              {field("notes", "Private notes")}
+            </div>
+          </details>{" "}
+          {existing && item.weekly && !single && (
+            <small>
+              Edits and deletion apply to the whole weekly series. Approved
+              exceptions stay separate.
+            </small>
+          )}
+        </form>
+      </ModalBody>
+      <ModalFooter className="flex-row flex-wrap items-center justify-end">
+        {existing && (
+          <>
+            <Button
+              variant="ghost"
+              className="me-auto text-text-error-primary"
+              size="small"
+              onClick={() => setDeleting(true)}
+            >
+              Delete
+            </Button>
+            <Button
+              size="small"
+              onClick={() => {
+                setSingle(false);
+                set({
+                  ...a,
+                  id: empty(a.date).id,
+                  skip: [],
+                  name: a.name.slice(0, 95) + " copy",
+                });
+              }}
+            >
+              Duplicate
+            </Button>
+          </>
         )}
-        <Field
-          label="Group size including staff (optional)"
-          type="number"
-          min={1}
-          max={100000}
-          step={1}
-          value={a.groupSize ?? ""}
-          onChange={(e) =>
-            set({
-              ...a,
-              groupSize: e.target.value ? e.target.valueAsNumber : undefined,
+        <Button variant="primary" type="submit" form={formId}>
+          Save activity
+        </Button>
+      </ModalFooter>
+      {deleting && (
+        <AlertDialog
+          isOpen
+          onOpenChange={setDeleting}
+          title={
+            item.weekly && !single
+              ? "Delete the weekly series?"
+              : "Delete this activity?"
+          }
+          confirmLabel="Delete activity"
+          pendingLabel="Deleting..."
+          description={
+            (original?.name ?? item.name) +
+            (item.weekly && !single
+              ? " will be removed from the weekly timetable. Approved exceptions will stay separate."
+              : " will be removed from " +
+                day(item.date).toFormat("cccc, d LLL yyyy") +
+                ".")
+          }
+          onConfirm={() =>
+            run({
+              op: "remove",
+              id: a.id,
+              occurrence: single ? item.date : undefined,
             })
           }
         />
-        {field("notes", "Private notes")}
-        {existing && item.weekly && !single && (
-          <small>
-            Edits and deletion apply to the whole weekly series. Approved
-            exceptions stay separate.
-          </small>
-        )}
-        <div className="row wrap">
-          {existing && (
-            <>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  if (
-                    confirm(
-                      "Delete " +
-                        a.name +
-                        (single
-                          ? " on " + item.date
-                          : item.weekly
-                            ? " for the whole series"
-                            : "") +
-                        "?",
-                    )
-                  )
-                    void run({
-                      op: "remove",
-                      id: a.id,
-                      occurrence: single ? item.date : undefined,
-                    });
-                }}
-              >
-                Delete
-              </Button>
-              <Button
-                onClick={() => {
-                  setSingle(false);
-                  set({
-                    ...a,
-                    id: empty(a.date).id,
-                    skip: [],
-                    name: a.name.slice(0, 95) + " copy",
-                  });
-                }}
-              >
-                Duplicate
-              </Button>
-            </>
-          )}
-          <Button variant="primary" type="submit">
-            Save activity
-          </Button>
-        </div>
-      </form>
-    </Modal>
+      )}
+    </BoardModal>
   );
 }
 export function Importer({ w, close, run, date }: Props & { date: string }) {
@@ -264,11 +330,27 @@ export function Importer({ w, close, run, date }: Props & { date: string }) {
               {x}
             </p>
           ))}
-          {p.items.map((a) => (
-            <p key={a.id}>
-              {a.date} · {a.name} · {summary(a)}
-            </p>
-          ))}
+          {!!p.items.length && (
+            <Table size="sm" aria-label="Import preview">
+              <TableHeader>
+                <TableColumn isRowHeader>Activity</TableColumn>
+                <TableColumn>Schedule</TableColumn>
+              </TableHeader>
+              <TableBody>
+                {p.items.map((a) => (
+                  <TableRow key={a.id} id={a.id} textValue={a.name}>
+                    <TableCell>
+                      <div className="wrap-anywhere">
+                        {a.name}
+                        <small className="block">{a.date}</small>
+                      </div>
+                    </TableCell>
+                    <TableCell>{summary(a)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
           <Button
             variant="primary"
             disabled={!!p.errors.length || !p.items.length}

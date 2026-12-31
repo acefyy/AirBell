@@ -58,9 +58,9 @@ const nav = [
 ] as const;
 export type Page = (typeof nav)[number][0];
 const calendarViews = {
-  month: "Month",
-  week: "Week",
   day: "Day",
+  week: "Week",
+  month: "Month",
 } satisfies Record<CalendarView, string>;
 
 type FrameProps = {
@@ -82,6 +82,7 @@ type FrameProps = {
   add: () => void;
   upload: () => void;
   edit: (a: Activity) => void;
+  filter: ReactNode;
   children: ReactNode;
 };
 export function PlannerFrame({
@@ -103,6 +104,7 @@ export function PlannerFrame({
   add,
   upload,
   edit,
+  filter,
   children,
 }: FrameProps) {
   const [menu, toggle] = useState(false);
@@ -351,39 +353,40 @@ export function PlannerFrame({
           {!overview && (
             <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
               {datePicker}
-              <div className="flex flex-wrap items-center gap-2">
-                {calendar && (
-                  <>
-                    <SegmentedControl
-                      aria-label="Timetable view"
-                      selectedKeys={[calendarView]}
-                      onSelectionChange={(keys) => {
-                        const key = [...keys][0];
-                        if (key && Object.hasOwn(calendarViews, key))
-                          changeCalendarView(key as CalendarView);
-                      }}
-                    >
-                      {Object.entries(calendarViews).map(([id, label]) => (
-                        <SegmentedControlItem key={id} id={id}>
-                          {label}
-                        </SegmentedControlItem>
-                      ))}
-                    </SegmentedControl>
-                    <Button
-                      variant="secondary"
-                      leadingIcon={RiUpload2Line}
-                      onClick={upload}
-                    >
-                      Import CSV
-                    </Button>
-                  </>
-                )}
-                {calendar && (
+              {calendar && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    leadingIcon={RiUpload2Line}
+                    onClick={upload}
+                  >
+                    Import CSV
+                  </Button>
                   <Button leadingIcon={RiAddLine} onClick={add}>
                     Add activity
                   </Button>
-                )}
-              </div>
+                </div>
+              )}
+            </div>
+          )}
+          {calendar && (
+            <div className="row spread wrap">
+              <SegmentedControl
+                aria-label="Timetable view"
+                selectedKeys={[calendarView]}
+                onSelectionChange={(keys) => {
+                  const key = [...keys][0];
+                  if (key && Object.hasOwn(calendarViews, key))
+                    changeCalendarView(key as CalendarView);
+                }}
+              >
+                {Object.entries(calendarViews).map(([id, label]) => (
+                  <SegmentedControlItem key={id} id={id}>
+                    {label}
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
+              {filter}
             </div>
           )}
           {children}

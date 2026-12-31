@@ -119,10 +119,16 @@ try {
   await fit();
   await click("Approve 2 changes");
   await see("1 still to review");
+  await see("fell from 95 to 30 minutes");
+  const partial = p.getByRole("grid", { name: "Updated schedule" });
+  await partial.getByText("Awaiting review", {exact:true}).filter({visible:true}).waitFor();
+  assert.equal(await partial.getByText("Move to Main hall", {exact:true}).count(), 0);
   await p.goto(base + "/planner?demo");
   await click("Preview day plan");
   await click("Approve 3 changes");
   await see("All reviews complete");
+  await see("fell from 95 to 0 minutes");
+  await p.getByRole("grid", { name: "Updated schedule" }).getByText("Moved to Main hall", {exact:true}).filter({visible:true}).waitFor();
   await p.evaluate(() => { window.print = () => { window.printed = true; }; });
   await click("Print daily brief");
   await p.waitForFunction(() => window.printed);
@@ -136,6 +142,7 @@ try {
   await click("Save draft");
   p.on("dialog", d => d.accept());
   await click("Publish");
+  await p.getByRole("alertdialog").getByRole("button", { name: "Publish notice", exact: true }).click();
   const link = p.getByRole("link", { name: "View notice" });
   const url = await link.getAttribute("href");
   if (desktop) await click("Impact");
@@ -161,7 +168,7 @@ try {
     .click();
   await see("1 / 3 approved");
   await p.reload();
-  await see("Outdoor activities");
+  await see("Updated schedule");
   await click("View impact");
   await see("1 / 3 approved");
   await click("Cancelled");
@@ -170,6 +177,7 @@ try {
   await see("Needs review.");
   await click("Update notice");
   await click("Publish update");
+  await p.getByRole("alertdialog").getByRole("button", { name: "Replace notice", exact: true }).click();
   await click("Copy link");
   assert.equal(await link.getAttribute("href"), url);
   const family = await browser.newPage({ viewport: { width: 390, height: 844 } });

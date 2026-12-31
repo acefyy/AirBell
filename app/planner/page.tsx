@@ -111,7 +111,7 @@ function Planner({
     [busy, wait] = useState(false),
     [copiedAccount, setCopiedAccount] = useState(false),
     [settings, setSettings] = useState({ open: false, session: 0 }),
-    [calendarView, changeCalendarView] = useState<CalendarView>("month"),
+    [calendarView, changeCalendarView] = useState<CalendarView>("day"),
     [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>("all");
   const printBriefRef = useRef(false);
   const started = useRef<"read" | "demo" | null>(null);
@@ -452,6 +452,12 @@ function Planner({
           changeCalendarView,
           exit,
         }}
+        filter={
+          <ScheduleFilterControl
+            filter={scheduleFilter}
+            change={setScheduleFilter}
+          />
+        }
         account={data.email}
         refresh={() => run({ op: "read", refresh: true })}
         add={() => addActivity(date)}
@@ -538,7 +544,6 @@ function Planner({
           <Overview
             key={data.version}
             {...props}
-            approved={approved.length}
             addActivity={() => addActivity(date)}
             printBrief={() => {
               printBriefRef.current = true;
@@ -552,10 +557,6 @@ function Planner({
         )}
         {calendar && (
           <>
-            <ScheduleFilterControl
-              filter={scheduleFilter}
-              change={setScheduleFilter}
-            />
             {calendarView === "month" && (
               <Month
                 {...props}
@@ -587,7 +588,7 @@ function Planner({
             busy={busy}
           />
         )}
-        {visiblePage === "Review" && <Review {...props} run={run} />}
+        {visiblePage === "Review" && <Review key={date} {...props} run={run} />}
         {visiblePage === "Daily brief" && (
           <DailyBrief
             printBriefRef={printBriefRef}

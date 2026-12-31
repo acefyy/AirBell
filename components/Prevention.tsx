@@ -95,27 +95,41 @@ export function Prevention({
               </Button>
             )}
           </div>
-          {precaution.map((a) => (
-            <div className="line row spread wrap" key={a.id}>
-              <div>
-                <strong>{a.name}</strong>
-                <small className="block">
-                  {a.start} to {a.end} · Review from{" "}
-                  {reviewThreshold(a, w.school)} US AQI outdoors
-                </small>
-              </div>
-              <Chip color={needsReview(a, w, f) ? "orange" : "neutral"}>
-                {needsReview(a, w, f)
-                  ? "Needs review"
-                  : a.outdoor
-                    ? "No pending review"
-                    : "Indoors"}
-              </Chip>
-            </div>
-          ))}
+          {!!precaution.length && (
+            <Table size="sm" aria-label="Extra precautions">
+              <TableHeader>
+                <TableColumn isRowHeader>Activity</TableColumn>
+                <TableColumn>Status</TableColumn>
+              </TableHeader>
+              <TableBody>
+                {precaution.map((a) => (
+                  <TableRow key={a.id} id={a.id} textValue={a.name}>
+                    <TableCell>
+                      <div className="wrap-anywhere">
+                        <strong>{a.name}</strong>
+                        <small className="block">
+                          {a.start} to {a.end} · Review from{" "}
+                          {reviewThreshold(a, w.school)} US AQI outdoors
+                        </small>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Chip color={needsReview(a, w, f) ? "orange" : "neutral"}>
+                        {needsReview(a, w, f)
+                          ? "Needs review"
+                          : a.outdoor
+                            ? "No pending review"
+                            : "Indoors"}
+                      </Chip>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </section>
       )}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <section className="panel">
           <div className="row spread wrap">
             <h2>Staff readiness checklist</h2>
@@ -154,9 +168,8 @@ export function Prevention({
         <section className="panel">
           <h2>School-wide symptoms</h2>
           <p className="text-body-2-regular">
-            Record whether staff received a report of breathing symptoms during
-            activities. Keep names, diagnoses and medical details out of
-            AirBell.
+            Record breathing symptoms reported during activities. Leave out
+            names, diagnoses and medical details.
           </p>
           <Field
             type="number"

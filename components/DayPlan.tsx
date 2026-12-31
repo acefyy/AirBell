@@ -17,7 +17,14 @@ import { Chip } from "@/components/base/badges/chip";
 import { day, type Workspace, type Forecast } from "@/lib/model";
 import { source, retainedMinutes, reviewThreshold } from "@/lib/engine";
 import { previewDay } from "@/lib/day-plan";
-import { cx } from "@/utils/cx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableColumn,
+  TableHeader,
+  TableRow,
+} from "@/components/base/table/table";
 import type { Run } from "./Forms";
 
 export function DayPlan({
@@ -113,101 +120,119 @@ export function DayPlan({
               {n} selected
             </span>
           </div>
-          <div className="flex flex-col gap-2">
-            {rows.map(({ a, p, included }) => (
-              <section
-                key={a.id}
-                className={cx(
-                  "flex flex-col gap-2 rounded-2xl p-3 border wrap-anywhere motion-safe:transition-colors duration-150",
-                  included
-                    ? "border-accent-200 bg-accent-50"
-                    : "border-border-button-default",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  {p.after ? (
-                    <Checkbox
-                      isSelected={included}
-                      isDisabled={saving}
-                      onChange={(checked) => {
-                        const ids = new Set(excluded);
-                        if (checked) ids.delete(a.id);
-                        else ids.add(a.id);
-                        setExcluded(ids);
-                      }}
-                    >
-                      {a.name}
-                    </Checkbox>
-                  ) : (
-                    <span className="text-body-medium text-text-primary">
-                      {a.name}
-                    </span>
-                  )}
-                  <span className="text-caption-1-medium text-text-secondary">
-                    {p.peak === null
-                      ? "Forecast unknown"
-                      : "Peak AQI " + p.peak}
-                  </span>
-                </div>
-                <p className="text-body-2-regular">
-                  {p.after && p.action === "Reschedule" ? (
-                    <>
-                      Move from {a.start} to{" "}
-                      <strong>
-                        {p.after.start}–{p.after.end}
-                      </strong>
-                    </>
-                  ) : (
-                    <>
-                      {a.start}–{a.end}
-                      {p.after && (
-                        <strong>
-                          {p.after.outdoor
-                            ? " · Switch to light activity"
-                            : " · Move to " + p.after.room}
-                        </strong>
-                      )}
-                    </>
-                  )}
-                </p>
-                {a.extraPrecautions && (
-                  <div className="rounded-xl bg-background-primary-default p-3 text-body-2-regular">
-                    <strong>Extra respiratory precautions</strong>
-                    <p>
-                      {w.demo ? "Example school policy" : "School policy"} ·
-                      Review from {reviewThreshold(a, w.school)} US AQI. General
-                      threshold {w.school.limit} US AQI.
-                    </p>
-                    {included && p.after && (
-                      <p>
-                        {retainedMinutes(a, p.after)} min retained ·{" "}
-                        {p.after.outdoor
-                          ? p.after.start
-                          : p.after.room || "Indoors"}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {p.after ? (
-                  <>
-                    {!p.after.outdoor && (
-                      <p className="text-body-2-regular">
-                        Check indoor air and room suitability before moving.
-                      </p>
-                    )}
-                    <details className="text-body-2-regular text-text-secondary">
-                      <summary className="cursor-pointer text-body-2-medium">
-                        Why this change?
-                      </summary>
-                      <p className="mt-1">{p.reason}</p>
-                    </details>
-                  </>
-                ) : (
-                  <p className="text-body-2-regular">{p.reason}</p>
-                )}
-              </section>
-            ))}
+          <div className="@container min-w-0">
+            <Table size="sm" aria-label="Proposed changes">
+              <TableHeader>
+                <TableColumn isRowHeader>Activity</TableColumn>
+                <TableColumn className="@max-[480px]:hidden">
+                  Proposed change
+                </TableColumn>
+              </TableHeader>
+              <TableBody>
+                {rows.map(({ a, p, included }) => (
+                  <TableRow
+                    key={a.id}
+                    id={a.id}
+                    textValue={a.name}
+                    className="@max-[480px]:flex @max-[480px]:flex-col"
+                  >
+                    <TableCell className="@[480px]:w-2/5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 wrap-anywhere @[480px]:flex-col @[480px]:items-start">
+                        {p.after ? (
+                          <Checkbox
+                            isSelected={included}
+                            isDisabled={saving}
+                            onChange={(checked) => {
+                              const ids = new Set(excluded);
+                              if (checked) ids.delete(a.id);
+                              else ids.add(a.id);
+                              setExcluded(ids);
+                            }}
+                          >
+                            {a.name}
+                          </Checkbox>
+                        ) : (
+                          <span className="text-body-medium text-text-primary">
+                            {a.name}
+                          </span>
+                        )}
+                        <span className="text-caption-1-medium text-text-secondary">
+                          {p.peak === null
+                            ? "Forecast unknown"
+                            : "Peak AQI " + p.peak}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-1 wrap-anywhere py-1">
+                        <p className="text-body-2-regular">
+                          {p.after && p.action === "Reschedule" ? (
+                            <>
+                              Move from {a.start} to{" "}
+                              <strong>
+                                {p.after.start}–{p.after.end}
+                              </strong>
+                            </>
+                          ) : (
+                            <>
+                              {a.start}–{a.end}
+                              {p.after && (
+                                <strong>
+                                  {p.after.outdoor
+                                    ? " · Switch to light activity"
+                                    : " · Move to " + p.after.room}
+                                </strong>
+                              )}
+                            </>
+                          )}
+                        </p>
+                        {a.extraPrecautions && (
+                          <div className="text-body-2-regular text-text-secondary">
+                            <strong>Extra respiratory precautions</strong>
+                            <p>
+                              {w.demo
+                                ? "Example school policy"
+                                : "School policy"}{" "}
+                              · Review from {reviewThreshold(a, w.school)} US
+                              AQI. General threshold {w.school.limit} US AQI.
+                            </p>
+                            {included && p.after && (
+                              <p>
+                                {retainedMinutes(a, p.after)} min retained ·{" "}
+                                {p.after.outdoor
+                                  ? p.after.start
+                                  : p.after.room || "Indoors"}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {p.after ? (
+                          <>
+                            <details className="text-body-2-regular text-text-secondary">
+                              <summary className="cursor-pointer text-body-2-medium">
+                                Why this change?
+                              </summary>
+                              <p className="mt-1">{p.reason}</p>
+                            </details>
+                          </>
+                        ) : (
+                          <p className="text-body-2-regular">{p.reason}</p>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
+          {rows.some(
+            ({ included, p }) => included && p.after && !p.after.outdoor,
+          ) && (
+            <p className="text-body-2-regular">
+              Check indoor air and room suitability before moving activities
+              indoors.
+            </p>
+          )}
           {rooms.length > 0 && (
             <fieldset className="min-w-0 flex flex-col gap-2">
               <legend className="text-body-medium">

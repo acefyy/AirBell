@@ -1,4 +1,12 @@
 "use client";
+import {
+  Table,
+  TableHeader,
+  TableColumn,
+  TableBody,
+  TableRow,
+  TableCell,
+} from "@/components/base/table/table";
 import { ImpactBreakdown } from "@/components/ImpactBreakdown";
 import {
   RiDownload2Line,
@@ -140,46 +148,73 @@ export function DailyBrief({
           </div>
         )}
         {!rows.length && <p>No activities scheduled for this date.</p>}
-        <ol>
-          {rows.map(({ a, pending, air, change }) => {
-            const Icon = a.outdoor ? RiSunLine : RiBuildingLine;
-            return (
-              <li
-                key={a.id}
-                className="flex flex-wrap items-start gap-3 sm:gap-5 py-4 border-t border-separator-border break-inside-avoid"
-              >
-                <span className="tabular-nums text-body-medium">
-                  {a.start}–{a.end}
-                </span>
-                <div className="min-w-0 grow basis-48 flex flex-col gap-1">
-                  <span className="text-body-medium">{a.name}</span>
-                  <span className="text-body-2-regular flex items-center gap-1 text-text-secondary">
-                    <Icon aria-hidden className="size-4 shrink-0" />
-                    {air}
-                    {a.room && " · " + a.room}
-                    {a.outdoor && " · " + a.intensity}
-                  </span>
-                  {a.extraPrecautions && (
-                    <span className="text-caption-1-medium text-accent-600">
-                      Extra precautions · Review from{" "}
-                      {reviewThreshold(a, w.school)} US AQI for outdoor
-                      activities
-                    </span>
-                  )}
-                  {change && (
-                    <p className="text-body-2-regular">
-                      Previously {summary(change.before)}
-                    </p>
-                  )}
-                </div>
-                <div className="row wrap">
-                  {change && <Chip color="blue">{change.action}</Chip>}
-                  {pending && <Chip color="orange">Review needed</Chip>}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+        {!!rows.length && (
+          <Table size="sm" aria-label="Staff schedule">
+            <TableHeader>
+              <TableColumn className="hidden sm:table-cell print:table-cell">
+                Time
+              </TableColumn>
+              <TableColumn isRowHeader>Activity</TableColumn>
+              <TableColumn className="hidden sm:table-cell print:table-cell">
+                Status
+              </TableColumn>
+            </TableHeader>
+            <TableBody>
+              {rows.map(({ a, pending, air, change }) => {
+                const status = (
+                  <div className="row wrap">
+                    {change && <Chip color="blue">{change.action}</Chip>}
+                    {pending && <Chip color="orange">Review needed</Chip>}
+                    {!pending && !change && "As planned"}
+                  </div>
+                );
+                const Icon = a.outdoor ? RiSunLine : RiBuildingLine;
+                return (
+                  <TableRow
+                    key={a.id}
+                    id={a.id}
+                    textValue={a.name}
+                    className="break-inside-avoid"
+                  >
+                    <TableCell className="hidden sm:table-cell print:table-cell whitespace-nowrap tabular-nums">
+                      {a.start}&ndash;{a.end}
+                    </TableCell>
+                    <TableCell>
+                      <span className="sm:hidden print:hidden tabular-nums">
+                        {a.start}&ndash;{a.end}
+                      </span>
+                      <div className="wrap-anywhere min-w-0 flex flex-col gap-1">
+                        <span className="text-body-medium">{a.name}</span>
+                        <span className="text-body-2-regular flex items-center gap-1 text-text-secondary">
+                          <Icon aria-hidden className="size-4 shrink-0" />
+                          {air}
+                          {a.room && " · " + a.room}
+                          {a.outdoor && " · " + a.intensity}
+                        </span>
+                        {a.extraPrecautions && (
+                          <span className="text-caption-1-medium text-accent-600">
+                            Extra precautions · Review from{" "}
+                            {reviewThreshold(a, w.school)} US AQI for outdoor
+                            activities
+                          </span>
+                        )}
+                        {change && (
+                          <p className="text-body-2-regular">
+                            Previously {summary(change.before)}
+                          </p>
+                        )}
+                      </div>
+                      <div className="sm:hidden print:hidden">{status}</div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell print:table-cell">
+                      {status}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
         <p className="text-caption-1-regular text-text-secondary break-inside-avoid">
           {w.demo ? "AirBell · Sample schedule" : "AirBell · " + source(false)}
           {!f.hours.length

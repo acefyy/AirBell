@@ -150,6 +150,10 @@ try {
     .getByRole("dialog")
     .getByRole("button", { name: "Timetable" })
     .click();
+  await see("Daily agenda");
+  await p.getByRole("grid", { name: "Daily agenda" }).waitFor();
+  await snap("day", 320);
+  await p.getByRole("radio", { name: "Month", exact: true }).click();
   await p.getByRole("heading", { name: "December 2026" }).waitFor();
   await p.getByRole("button", { name: "See 6 activities on Monday, December 28, 2026" }).click();
   await p.getByRole("dialog", { name: "Activities" }).waitFor();
@@ -158,6 +162,11 @@ try {
   await p.getByRole("button", { name: "Select Tuesday, December 29, 2026" }).click();
   await p.getByRole("heading", { name: "Tuesday, December 29" }).waitFor();
   await click("Add for this day");
+  await snap("add-activity", 320);
+  const editor = p.getByRole("dialog", { name: "Add activity" });
+  assert.ok(await editor.getByRole("button", { name: "Save activity" }).evaluate(
+    (button) => button.getBoundingClientRect().bottom <= window.innerHeight,
+  ));
   assert.equal(await p.getByLabel("First date", { exact: true }).inputValue(), "2026-12-29");
   await p.keyboard.press("Escape");
   await p.getByRole("dialog").waitFor({ state: "hidden" });
@@ -241,31 +250,40 @@ try {
   assert.ok(await settingsTrigger.evaluate((trigger) => document.activeElement === trigger));
   const views = p.getByRole("radiogroup", { name: "Timetable view" });
   const view = (name) => views.getByRole("radio", { name, exact: true }).click();
-  const filters = p.getByRole("radiogroup", { name: "Show activities" });
-  const filter = (name) => filters.getByRole("radio", { name, exact: true }).click();
+  const filter = async (name) => {
+    await p.getByRole("button", { name: /Show activities/ }).click();
+    await p.getByRole("listbox").evaluate(async (list) => {
+      const popup = list.closest("[data-placement]") ?? list;
+      await Promise.allSettled(popup.getAnimations({ subtree: true }).map((a) => a.finished));
+    });
+    await p.getByRole("option", { name: name === "All" ? "All activities" : name, exact: true }).click();
+    await p.locator('[role="listbox"]').waitFor({ state: "detached" });
+  };
   await view("Month");
   for (const n of [320, 390, 768, 1024, 1440]) await snap("month", n);
-  const month = (name) => p.getByRole("table", { name, exact: true });
+  const month = (name) => p.getByRole("grid", { name, exact: true });
   assert.equal(await month("December 2026").getByRole("columnheader").count(), 7);
-  assert.equal(await month("December 2026").getByRole("cell").count(), 35);
+  assert.equal(await month("December 2026").locator("tbody td").count(), 35);
   assert.equal(await month("December 2026").locator("[data-adjacent]").count(), 4);
-  const dateCell = (table, date) => month(table).getByRole("cell").filter({
+  const dateCell = (table, date) => month(table).locator("tbody td").filter({
     has: p.getByRole("button", { name: `Select ${date}`, exact: true }),
   });
   const dec28 = dateCell("December 2026", "Monday, December 28, 2026");
+  const selected = p.getByRole("grid", { name: "Selected day" });
   await filter("Indoor");
-  await dec28.getByRole("button", { name: /Science lab.*Indoor/ }).waitFor();
-  assert.equal(await dec28.getByRole("button", { name: /Morning assembly/ }).count(), 0);
-  assert.equal(await dec28.getByRole("button", { name: /more activities/ }).count(), 0);
+  await selected.getByRole("button", { name: /Science lab.*Indoor/ }).waitFor();
+  assert.equal(await selected.getByText("Morning assembly").count(), 0);
+  await dec28.getByRole("button", { name: /^See 2 activities/ }).waitFor();
   await filter("Outdoor");
-  await dec28.getByRole("button", { name: /^\+2 more activities/ }).click();
+  await dec28.getByRole("button", { name: /^See 4 activities/ }).click();
   const list = p.getByRole("dialog", { name: "Activities" });
-  assert.equal(await list.locator(".month-event").count(), 4);
+  assert.equal(await list.locator(".bui-table tbody tr").count(), 4);
   await p.keyboard.press("Escape");
   await list.waitFor({ state: "hidden" });
   await filter("Needs review");
-  await dec28.getByRole("button", { name: /Morning assembly.*Needs review/ }).waitFor();
-  assert.equal(await dec28.getByRole("button", { name: /Science lab/ }).count(), 0);
+  await selected.getByText("Morning assembly").waitFor();
+  await selected.getByText("Needs review").filter({visible:true}).first().waitFor();
+  assert.equal(await selected.getByText("Science lab").count(), 0);
   await filter("All");
   await click("Previous");
   await month("November 2026").waitFor();
@@ -282,15 +300,16 @@ try {
   await month("January 2027").waitFor();
   await p.getByRole("button", { name: "Selected date, Jan 31, 2027", exact: true }).waitFor();
   const jan4 = dateCell("January 2027", "Monday, January 4, 2027");
-  await jan4.getByRole("button", { name: "Add activity for Monday, January 4, 2027" }).click();
+  await jan4.getByRole("button", { name: "Select Monday, January 4, 2027" }).click();
+  await click("Add for this day");
   assert.equal(await p.getByLabel("First date", { exact: true }).inputValue(), "2027-01-04");
   await p.keyboard.press("Escape");
   await p.getByRole("dialog").waitFor({ state: "hidden" });
-  const overflow = jan4.getByRole("button", { name: /^\+4 more activities/ });
+  const overflow = jan4.getByRole("button", { name: /^See 6 activities/ });
   await overflow.focus();
   await p.keyboard.press("Enter");
   await list.waitFor();
-  assert.equal(await list.locator(".month-event").count(), 6);
+  assert.equal(await list.locator(".bui-table tbody tr").count(), 6);
   await p.waitForFunction(() => document.activeElement?.closest('[role="dialog"]'));
   await p.keyboard.press("Escape");
   await list.waitFor({ state: "hidden" });
@@ -310,7 +329,7 @@ try {
   await p.keyboard.press("Escape");
   await list.waitFor({ state: "hidden" });
   await click("Reset date");
-  await dec28.getByRole("button", { name: /^\+4 more activities/ }).click();
+  await dec28.getByRole("button", { name: /^See 6 activities/ }).click();
   await list.getByRole("button", { name: /Football skills practice/ }).waitFor();
   await p.keyboard.press("Escape");
   await list.waitFor({ state: "hidden" });
@@ -323,7 +342,7 @@ try {
     ["All", 30],
   ]) {
     await filter(label);
-    assert.equal(await p.locator(".calendarColumn .lesson").count(), count);
+    assert.equal(await p.locator("main .bui-table tbody tr").count(), count);
   }
   await p
     .getByRole("button", { name: "Open daily agenda for Tuesday 29 Dec" })
@@ -334,9 +353,15 @@ try {
   await view("Week");
   await click("Add activity");
   await p.getByLabel("Activity name", { exact: true }).fill("New event");
+  await editor.getByText("Staff, group and notes").click();
+  await editor.getByLabel("Private notes").fill("Bring cones");
+  await editor.getByText("Staff, group and notes").click();
   await click("Save activity");
   await see("New event");
   await p.getByText("New event").first().click();
+  const editDialog = p.getByRole("dialog", { name: "Edit activity" });
+  await editDialog.getByText("Staff, group and notes").click();
+  assert.equal(await editDialog.getByLabel("Private notes").inputValue(), "Bring cones");
   await p.getByLabel("Activity name", { exact: true }).fill("Edited event");
   await click("Save activity");
   await p.getByText("Edited event").first().click();
@@ -344,6 +369,7 @@ try {
   await click("Save activity");
   await p.getByText("Edited event copy").first().click();
   await click("Delete");
+  await p.getByRole("alertdialog").getByRole("button", { name: "Delete activity", exact: true }).click();
   await p.getByText("Edited event copy").waitFor({ state: "hidden" });
   await click("Import CSV");
   const csv = decodeURIComponent(
@@ -359,9 +385,11 @@ try {
   await click("Import activities");
   await see("Garden club");
   await p.locator("aside nav button").filter({ hasText: "Review" }).click();
-  await snap("review");
+  for (const n of [320, 390, 768, 1024, 1440]) await snap("review", n);
+  await click("Review Morning assembly");
   await click("Approve change");
   await see("Morning assembly · Approved");
+  await click("Review Edited event");
   await click("Reject");
   await see("Edited event · Rejected");
   await click("Undo");
@@ -382,6 +410,7 @@ try {
   );
   await click("Save draft");
   await click("Publish");
+  await p.getByRole("alertdialog").getByRole("button", { name: "Publish notice", exact: true }).click();
   await click("Copy link");
   const url = await p.evaluate(() => navigator.clipboard.readText());
   const whatsapp = p.getByRole("link", { name: "WhatsApp" });
@@ -403,6 +432,7 @@ try {
     .getByRole("heading", { name: "Why did the plan change?" })
     .waitFor();
   await click("Unpublish");
+  await p.getByRole("alertdialog").getByRole("button", { name: "Remove public access", exact: true }).click();
   await p.getByText("Draft", { exact: true }).waitFor();
   assert.equal((await pub.reload()).status(), 404);
   assert.deepEqual(
@@ -424,6 +454,8 @@ try {
   await click("Preview day plan");
   const dialog = p.getByRole("dialog");
   await dialog.getByText("95 fewer min").waitFor();
+  await dialog.getByRole("grid", { name: "Proposed changes" }).waitFor();
+  await snap("plan", 390);
   await dialog.getByText("How the minutes are calculated").click();
   await dialog.getByText("7,550 fewer participant-minutes").waitFor();
   await dialog.getByText("Grade 6 PE", { exact: true }).click();
@@ -490,6 +522,7 @@ try {
   assert.doesNotMatch(message, /Grade 6 PE|School team/);
   await click("Save draft");
   await click("Publish");
+  await p.getByRole("alertdialog").getByRole("button", { name: "Publish notice", exact: true }).click();
   await p.getByText("Published", { exact: true }).filter({visible:true}).first().waitFor();
   const publicNotice = await p
     .getByRole("link", { name: "View notice" })
@@ -511,11 +544,13 @@ try {
   assert.equal(await p.getByRole("button", { name: "Copy link" }).count(), 0);
   await click("Update notice");
   await click("Publish update");
+  await p.getByRole("alertdialog").getByRole("button", { name: "Replace notice", exact: true }).click();
   await click("Copy link");
   assert.equal(await p.getByRole("link", { name: "View notice" }).getAttribute("href"), publicNotice);
   await pub.reload();
   assert.equal(await pub.getByText("This notice may be outdated.", { exact: false }).count(), 0);
   await click("Unpublish");
+  await p.getByRole("alertdialog").getByRole("button", { name: "Remove public access", exact: true }).click();
   await p.getByText("Draft",{exact:true}).first().waitFor();
   await click("Overview");
   await p.getByRole("radio", { name: "Find time", exact: true }).click();
@@ -585,9 +620,10 @@ try {
   await click("View impact");
   await see("20 of 20 min retained");
   await click("Timetable");
+  await view("Month");
   await filter("Extra precautions");
-  await month("December 2026").getByRole("button", { name: /Outdoor skills club.*Indoor/ }).first().waitFor();
-  assert.equal(await month("December 2026").getByRole("button",{name:/Outdoor games club/}).count(),0);
+  await selected.getByRole("button", { name: /Outdoor skills club.*Indoor/ }).first().waitFor();
+  assert.equal(await selected.getByRole("button",{name:/Outdoor games club/}).count(),0);
   await click("Impact");
   await click("Parent notices");
   await click("Create notice");
@@ -609,6 +645,7 @@ try {
   assert.match(await urdu.inputValue(), /pronóstico de calidad del aire/);
   await click("Save draft");
   await click("Publish");
+  await p.getByRole("alertdialog").getByRole("button", { name: "Publish notice", exact: true }).click();
   const bilingualUrl = await p
     .getByRole("link", { name: "View notice" })
     .getAttribute("href");

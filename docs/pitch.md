@@ -14,7 +14,7 @@ In November 2024, UNICEF reported that smog closures disrupted learning for almo
 
 ## 0:20–0:55 · One opening, two activities
 
-*Open Preview day plan. Deselect Grade 6 PE, show recess moving to noon, then select PE again.*
+*Open **Preview day plan**. Keep the recess row in view. Deselect **Grade 6 PE** and pause as recess moves to noon. Select PE again and let the viewer see recess return to 14:00.*
 
 This is Willow Grove, a fictional school. Its timetable has 95 outdoor minutes at or above its review threshold. AirBell checks each activity against the hourly forecast and the people and rooms it needs.
 
@@ -22,7 +22,7 @@ PE and recess could both move to noon, but they need the same staff. Watch what 
 
 ## 0:55–1:25 · When a room fails its check
 
-*Exclude Main hall. Approve two changes, then open the printable daily brief.*
+*Under **Exclude rooms from this plan**, select **Main hall**. Pause on **65 fewer min**, then click **Approve 2 changes**. Show the drop from 95 to 30 minutes and **Awaiting review** beside assembly. Open **Daily brief** from the sidebar to keep the browser print dialog out of the recording.*
 
 Now suppose the hall fails the school’s indoor air check. I can rule it out for this plan alone. We can still move 65 minutes of activity to hours below the threshold. The assembly’s 30 minutes stay flagged for a human decision.
 
