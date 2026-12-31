@@ -169,36 +169,48 @@ export function Results({
               {r.pending} unconfirmed · {r.changed} ran differently ·{" "}
               {r.cancelled} cancelled
             </p>
-            <small>
-              Flagged and participant-minute comparisons include only fully
-              covered days with outdoor activities. They compare planned
-              schedules regardless of attendance. Each day uses its latest
-              active approval forecast and policy when available, otherwise the
-              current forecast. Unknown group sizes can prevent a weighted
-              total.
-            </small>
-            {r.rows.map((row) => (
-              <div
-                key={row.date}
-                className="row spread wrap border-t border-separator-border pt-2"
-              >
-                <Button size="small" onClick={() => go(row.date)}>
-                  {day(row.date).toFormat("ccc, d LLL")}
-                </Button>
-                <span>
-                  {row.breakdown
-                    ? row.totals.join(" → ") + " flagged min"
-                    : "Coverage incomplete"}
-                </span>
-                <small>
-                  {row.source} · {row.changes.length} approved
-                </small>
-              </div>
-            ))}
+            <details>
+              <summary className="cursor-pointer text-body-2-medium text-text-secondary">
+                Daily totals and calculation details
+              </summary>
+              <small>
+                Flagged and participant-minute comparisons include only fully
+                covered days with outdoor activities. They compare planned
+                schedules regardless of attendance. Each day uses its latest
+                active approval forecast and policy when available, otherwise
+                the current forecast. Unknown group sizes can prevent a weighted
+                total.
+              </small>
+              {r.rows.map((row) => (
+                <div
+                  key={row.date}
+                  className="row spread wrap border-t border-separator-border pt-2"
+                >
+                  <Button size="small" onClick={() => go(row.date)}>
+                    {day(row.date).toFormat("ccc, d LLL")}
+                  </Button>
+                  <span>
+                    {row.breakdown
+                      ? row.totals.join(" → ") + " flagged min"
+                      : "Coverage incomplete"}
+                  </span>
+                  <small>
+                    {row.source} · {row.changes.length} approved
+                  </small>
+                </div>
+              ))}
+            </details>
           </>
         )}
       </section>
-      <Replay />
+      <details className="rounded-2xl border border-separator-border p-4">
+        <summary className="cursor-pointer text-body-medium">
+          Explore the Lahore replay
+        </summary>
+        <div className="mt-4">
+          <Replay />
+        </div>
+      </details>
     </>
   );
 }

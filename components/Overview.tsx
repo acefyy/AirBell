@@ -1,12 +1,27 @@
 "use client";
+
+import Image from "next/image";
+import { useState } from "react";
 import {
+  RiAddLine,
   RiArrowRightLine,
   RiArrowRightSLine,
-  RiHome4Line,
-  RiCalendarScheduleLine,
-  RiInformationLine,
+  RiBasketballLine,
+  RiBuildingLine,
+  RiCalendarLine,
+  RiCheckLine,
+  RiGroupLine,
+  RiPencilLine,
+  RiRunLine,
+  RiSunLine,
+  RiTimeLine,
   RiWalkLine,
 } from "@remixicon/react";
+import { Button } from "@/components/base/buttons/button";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@/components/base/segmented-control/segmented-control";
 import {
   Table,
   TableHeader,
@@ -15,17 +30,36 @@ import {
   TableRow,
   TableCell,
 } from "@/components/base/table/table";
-import { Chip } from "@/components/base/badges/chip";
-import { Button } from "@/components/base/buttons/button";
-import { day, on, shift, minutes } from "@/lib/model";
-import { DayPlanButton } from "./DayPlan";
-import { WindowFinder } from "./WindowFinder";
+import { day, on, shift } from "@/lib/model";
 import { previewDay } from "@/lib/day-plan";
 import { measure } from "@/lib/engine";
-import { tone } from "@/lib/aqi-tone";
 import { cx } from "@/utils/cx";
 import { ForecastChart } from "./Forecast";
+import { WindowFinder } from "./WindowFinder";
 import { pending, type ScheduleProps } from "./Schedule";
+
+const activityIcons = {
+  Assembly: RiGroupLine,
+  Recess: RiSunLine,
+  Sports: RiBasketballLine,
+  "Physical education": RiRunLine,
+  Classroom: RiBuildingLine,
+  Event: RiCalendarLine,
+  Custom: RiCalendarLine,
+};
+
+function recommendation(
+  proposal: ReturnType<typeof previewDay>["rows"][number]["p"] | undefined,
+) {
+  if (!proposal) return { icon: RiCheckLine, label: "Keep as planned" };
+  if (!proposal.after)
+    return { icon: RiArrowRightSLine, label: "Staff review needed" };
+  if (!proposal.after.outdoor)
+    return { icon: RiBuildingLine, label: "Move to " + proposal.after.room };
+  if (proposal.action === "Reschedule")
+    return { icon: RiTimeLine, label: "Move to " + proposal.after.start };
+  return { icon: RiWalkLine, label: "Switch to light activity" };
+}
 
 export function Overview({
   date,
@@ -36,169 +70,266 @@ export function Overview({
   timetable,
   openPlan,
   add,
+  addActivity,
+  approved,
+  printBrief,
+  notify,
+  impact,
 }: ScheduleProps & {
   timetable: () => void;
   openPlan: () => void;
   add: (date: string, start: string, end: string) => void;
+  addActivity: () => void;
+  approved: number;
+  printBrief: () => void;
+  notify?: () => void;
+  impact: () => void;
 }) {
-  const events = on(w.items, date);
-  const outside = events.filter((a) => a.outdoor);
-  const {
-    rows: queue,
-    choices,
-    before,
-    after,
-    incomplete,
-  } = previewDay(w, f, date);
-  const next = Array.from({ length: 6 }, (_, i) => shift(date, i + 1))
-    .map((d) => ({ date: d, count: pending(w, f, d).length }))
-    .filter((d) => d.count);
-  const duration = outside.reduce(
-    (n, a) => n + minutes(a.end) - minutes(a.start),
-    0,
-  );
-  const measurements = outside.map((a) => measure(a, w.school, f));
+  const [view, select] = useState("Activities");
+  const outside = on(w.items, date).filter((a) => a.outdoor);
+  const { rows, choices, before, incomplete } = previewDay(w, f, date);
+  const count = rows.length;
+  const proposals = new Map(rows.map(({ a, p }) => [a.id, p]));
+  const title = count
+    ? count +
+      (count === 1 ? " activity needs review" : " activities need review")
+    : approved
+      ? "All reviews complete"
+      : outside.length
+        ? "No pending reviews"
+        : "No outdoor activities";
+  const message = w.school.restriction
+    ? "Check the local restriction before deciding what can go ahead."
+    : incomplete
+      ? "Some forecast hours are missing. Check outdoor plans with staff."
+      : !outside.length
+        ? approved
+          ? "There are no activities left outdoors for this day."
+          : "Add an activity to check it against the air quality forecast."
+        : before
+          ? before +
+            (before === 1 ? " minute" : " minutes") +
+            " outdoors at or above the school’s air quality limit."
+          : "The forecast is below the school’s review limit for your outdoor plans.";
+  const next =
+    view === "Forecast"
+      ? Array.from({ length: 6 }, (_, i) => shift(date, i + 1))
+          .map((d) => ({ date: d, count: pending(w, f, d).length }))
+          .filter((d) => d.count)
+      : [];
+
   return (
     <>
-      <div className="grid gap-4 xl:gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,1fr)]">
-        <ForecastChart f={f} date={date} s={w.school} />
-        <section className="panel max-xl:order-first">
-          <div className="row spread">
-            <h2>Needs review</h2>
-            <Chip color={queue.length ? "orange" : "neutral"} variant="subtle">
-              {queue.length} pending
-            </Chip>
-          </div>
-          <div className="flex flex-col gap-4">
-            {queue.slice(0, 3).map(({ a, p }) => {
-              const Icon =
-                p.action === "Move indoors"
-                  ? RiHome4Line
-                  : p.action === "Reschedule"
-                    ? RiCalendarScheduleLine
-                    : p.action === "Reduce intensity"
-                      ? RiWalkLine
-                      : RiInformationLine;
-              return (
-                <div key={a.id} className="flex items-center gap-3">
-                  <span className="rounded-xl bg-background-secondary-default p-2">
-                    <Icon
-                      className="size-5 text-foreground-icon-secondary"
-                      aria-hidden
-                    />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className="text-body-medium text-text-primary truncate"
-                      title={a.name}
-                    >
-                      {a.name}
-                    </p>
-                    <p className="text-body-2-regular text-text-secondary">
-                      {p.action}
-                      {p.after?.room && !p.after.outdoor
-                        ? " · " + p.after.room
-                        : p.after?.start !== a.start && p.after
-                          ? " · " + p.after.start
-                          : ""}
-                    </p>
-                  </div>
-                  <span className="text-body-2-medium tabular-nums text-text-tertiary">
-                    {a.start}
-                  </span>
-                </div>
-              );
-            })}
-            {queue.length > 3 && <p>+ {queue.length - 3} more to review</p>}
-            {!queue.length && (
-              <p>
-                {outside.length
-                  ? "No pending reviews for this day."
-                  : "No outdoor activities scheduled."}
-              </p>
-            )}
-          </div>
-          <div className="mt-auto flex flex-col gap-2">
+      <section className="relative isolate overflow-hidden rounded-3xl bg-accent-50">
+        <div className="pointer-events-none absolute inset-y-0 end-0 -z-10 hidden w-3/5 sm:block">
+          <Image
+            src="/afternoon.png"
+            alt=""
+            fill
+            sizes="(min-width: 640px) 50vw, 0px"
+            className="object-cover object-right"
+          />
+          <div className="absolute inset-0 bg-linear-to-r from-accent-50 via-accent-50/75 via-25% to-transparent to-75%" />
+        </div>
+        <div className="flex flex-col items-start gap-3 p-5 sm:w-3/5 sm:p-8 lg:p-9">
+          <h1 className="text-title-3-semibold min-[360px]:text-title-1-semibold md:text-display-4-semibold text-text-primary">
+            {title}
+          </h1>
+          <p className="max-w-md text-body-regular text-text-secondary">
+            {message}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 max-[370px]:w-full max-[370px]:[&>button]:w-full">
             {choices.length > 0 && (
-              <>
-                {!incomplete && before > after && (
-                  <p className="text-body-2-medium text-accent-600">
-                    The proposed changes cut time at or above the limit by{" "}
-                    {before - after} min.
-                  </p>
-                )}
-                <DayPlanButton open={openPlan} />
-              </>
+              <Button trailingIcon={RiArrowRightLine} onClick={openPlan}>
+                Preview day plan
+              </Button>
             )}
-            <Button
-              variant="secondary"
-              trailingIcon={RiArrowRightLine}
-              onClick={() => review(date)}
-            >
-              {queue.length ? "Review individually" : "Decision history"}
-            </Button>
+            {count > 0 && (
+              <Button
+                variant={choices.length ? "ghost" : "primary"}
+                onClick={() => review(date)}
+              >
+                {choices.length ? "Review individually" : "Review activities"}
+              </Button>
+            )}
+            {!count &&
+              (approved ? (
+                <>
+                  <Button onClick={printBrief}>Print daily brief</Button>
+                  {notify && (
+                    <Button variant="secondary" onClick={notify}>
+                      Prepare family notice
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <Button onClick={outside.length ? timetable : addActivity}>
+                  {outside.length ? "View timetable" : "Add activity"}
+                </Button>
+              ))}
           </div>
-        </section>
-
-        <section className="panel @container">
-          <div className="row spread wrap">
-            <div>
-              <h2>Outdoor activities</h2>
-              <p className="text-body-2-regular text-text-secondary">
-                {outside.length} of {events.length} activities · {duration} min
-                outdoors
-              </p>
-            </div>
+        </div>
+      </section>
+      {approved > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 text-body-2-medium"
+          role="status"
+        >
+          <span className="me-auto">
+            {approved} {approved === 1 ? "change" : "changes"} approved for this
+            day{count > 0 && <span> · {count} still to review</span>}
+          </span>
+          {count > 0 && (
+            <>
+              <Button variant="secondary" size="small" onClick={printBrief}>
+                Print daily brief
+              </Button>
+              {notify && (
+                <Button variant="secondary" size="small" onClick={notify}>
+                  Prepare family notice
+                </Button>
+              )}
+            </>
+          )}
+          <Button variant="ghost" size="small" onClick={impact}>
+            View impact
+          </Button>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegmentedControl
+          aria-label="Day overview"
+          selectedKeys={[view]}
+          onSelectionChange={(keys) => select(String([...keys][0]))}
+        >
+          {["Activities", "Forecast", "Find time"].map((label) => (
+            <SegmentedControlItem key={label} id={label}>
+              {label}
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
+        {view === "Activities" && outside.length > 0 && (
+          <>
+            <Button
+              iconOnly
+              leadingIcon={RiAddLine}
+              aria-label="Add activity"
+              variant="secondary"
+              className="sm:hidden"
+              onClick={addActivity}
+            />
+            <Button
+              className="max-sm:hidden"
+              variant="secondary"
+              leadingIcon={RiAddLine}
+              onClick={addActivity}
+            >
+              Add activity
+            </Button>
+          </>
+        )}
+      </div>
+      {view === "Activities" && (
+        <section className="panel @container max-sm:gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="@max-[285px]:text-body-medium">Outdoor activities</h2>
             <Button
               size="small"
               variant="ghost"
+              className="@max-[285px]:[&>svg]:hidden"
               trailingIcon={RiArrowRightLine}
               onClick={timetable}
             >
-              View timetable
+              Timetable
             </Button>
           </div>
           {outside.length ? (
             <Table
               aria-label="Outdoor schedule"
+              className="@max-[540px]:[&_thead]:sr-only"
               onRowAction={(id) => {
-                const a = outside.find((a) => a.id === id);
-                if (a) edit(a);
+                const activity = outside.find((a) => a.id === id);
+                if (activity) edit(activity);
               }}
             >
               <TableHeader>
                 <TableColumn isRowHeader>Activity</TableColumn>
-                <TableColumn className="@max-[340px]:hidden">Time</TableColumn>
-                <TableColumn>Peak AQI</TableColumn>
+                <TableColumn className="@max-[540px]:hidden">Time</TableColumn>
+                <TableColumn className="@max-[540px]:hidden">
+                  Suggested plan
+                </TableColumn>
+                <TableColumn aria-label="Edit activity" />
               </TableHeader>
               <TableBody>
-                {outside.map((a, i) => {
-                  const { peak } = measurements[i];
+                {outside.map((a) => {
+                  const proposal = proposals.get(a.id);
+                  const { peak, risk } = measure(a, w.school, f);
+                  const { icon: Action, label } = recommendation(proposal);
+                  const Icon = activityIcons[a.type];
+                  const status =
+                    !proposal && (risk || peak === null || w.school.restriction)
+                      ? "Reviewed"
+                      : label;
+                  const time = a.start + "–" + a.end;
                   return (
                     <TableRow
-                      key={a.id}
                       id={a.id}
+                      key={a.id}
                       textValue={a.name}
                       className="cursor-pointer hover:bg-background-secondary-default"
                     >
                       <TableCell>
-                        <span className="whitespace-normal">{a.name}</span>
-                        <p className="text-caption-1-regular text-text-secondary">
-                          <span className="@max-[340px]:hidden">{a.type}</span>
-                          <span className="hidden @max-[340px]:inline tabular-nums">
-                            {a.start}–{a.end}
+                        <div className="flex items-center gap-3 whitespace-normal wrap-anywhere">
+                          <span className="hidden @min-[315px]:grid size-10 shrink-0 place-items-center rounded-xl bg-background-secondary-default">
+                            <Icon
+                              className="size-5 text-foreground-icon-secondary"
+                              aria-hidden
+                            />
                           </span>
-                        </p>
+                          <div className="min-w-0 @min-[541px]:py-1">
+                            <span className="text-body-medium">{a.name}</span>
+                            <p className="text-body-2-regular text-text-secondary">
+                              <span className="@min-[541px]:hidden">
+                                {time} ·{" "}
+                              </span>
+                              {peak === null
+                                ? "Forecast unknown"
+                                : "Peak AQI " + peak}
+                            </p>
+                            <p
+                              className={cx(
+                                "@min-[541px]:hidden text-body-2-medium",
+                                proposal
+                                  ? "text-accent-600"
+                                  : "text-text-secondary",
+                              )}
+                            >
+                              {status}
+                            </p>
+                          </div>
+                        </div>
                       </TableCell>
-                      <TableCell className="@max-[340px]:hidden">
-                        <span className="tabular-nums whitespace-nowrap">
-                          {a.start}–{a.end}
+                      <TableCell className="@max-[540px]:hidden">
+                        <span className="tabular-nums">{time}</span>
+                      </TableCell>
+                      <TableCell className="@max-[540px]:hidden">
+                        <span
+                          className={cx(
+                            "flex items-center gap-2 whitespace-normal wrap-anywhere text-body-medium",
+                            proposal
+                              ? "text-accent-600"
+                              : "text-text-secondary",
+                          )}
+                        >
+                          <Action className="size-4 shrink-0" aria-hidden />
+                          {status}
                         </span>
                       </TableCell>
                       <TableCell>
-                        <span className={cx("tag", tone(peak))}>
-                          {peak ?? "Unknown"}
-                        </span>
+                        <RiPencilLine
+                          className="size-4 text-foreground-icon-tertiary"
+                          aria-hidden
+                        />
                       </TableCell>
                     </TableRow>
                   );
@@ -206,34 +337,34 @@ export function Overview({
               </TableBody>
             </Table>
           ) : (
-            <p>No outdoor activities scheduled.</p>
+            <p>
+              Use Find time to look for an opening below the school’s limit.
+            </p>
           )}
         </section>
-        <section className="panel">
-          <h2>Upcoming reviews</h2>
-          {next.length ? (
-            next.map((d) => (
-              <Button
-                variant="secondary"
-                trailingIcon={RiArrowRightSLine}
-                key={d.date}
-                className="w-full justify-between [&>span]:flex-1 [&>span]:justify-between"
-                onClick={() => review(d.date)}
-              >
-                <span className="text-body-medium">
-                  {day(d.date).toFormat("ccc, d LLL")}
-                </span>
-                <span className="flex items-center gap-2 text-text-secondary">
-                  {d.count} {d.count === 1 ? "activity" : "activities"}
-                </span>
-              </Button>
-            ))
-          ) : (
-            <p>None in the next six days.</p>
+      )}
+      {view === "Forecast" && (
+        <>
+          <ForecastChart f={f} date={date} s={w.school} />
+          {next.length > 0 && (
+            <section className="panel">
+              <h2>Upcoming reviews</h2>
+              {next.map((d) => (
+                <Button
+                  key={d.date}
+                  variant="secondary"
+                  trailingIcon={RiArrowRightSLine}
+                  onClick={() => review(d.date)}
+                >
+                  {day(d.date).toFormat("ccc, d LLL")} · {d.count}{" "}
+                  {d.count === 1 ? "activity" : "activities"}
+                </Button>
+              ))}
+            </section>
           )}
-        </section>
-      </div>
-      <WindowFinder {...{ w, f, date, add }} />
+        </>
+      )}
+      {view === "Find time" && <WindowFinder {...{ w, f, date, add }} />}
     </>
   );
 }

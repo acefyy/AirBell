@@ -466,62 +466,53 @@ function Planner({
         {s.restriction && (
           <p className="error">Local restriction · {s.restriction}</p>
         )}
-        {(visiblePage === "Overview" || visiblePage === "Review") &&
-          approved.length > 0 && (
-            <div
-              role="status"
-              className="flex flex-wrap items-center gap-3 bg-accent-50 rounded-2xl px-4 py-3"
-            >
-              <div className="flex items-center gap-2 text-body-medium text-text-primary me-auto">
-                <RiCheckboxCircleLine
-                  aria-hidden
-                  className="size-5 text-accent-600 shrink-0"
-                />
-                {approved.length} {approved.length === 1 ? "change" : "changes"}{" "}
-                approved for this day
-              </div>
-              <div className="row wrap">
-                {count && visiblePage === "Review" ? (
-                  <span>{count} still to review</span>
-                ) : count ? (
-                  <Button size="small" onClick={() => review(date)}>
-                    {count} still to review
-                  </Button>
-                ) : (
-                  <span className="text-body-2-regular">
-                    All reviews complete
-                  </span>
-                )}
-                <Button
-                  size="small"
-                  leadingIcon={RiPrinterLine}
-                  onClick={() => {
-                    printBriefRef.current = true;
-                    navigate("Daily brief");
-                  }}
-                >
-                  Print daily brief
-                </Button>
-                <Button
-                  size="small"
-                  variant="ghost"
-                  leadingIcon={RiBarChartBoxLine}
-                  onClick={() => navigate("Impact")}
-                >
-                  View impact
-                </Button>
-                {canNotify && (
-                  <Button
-                    size="small"
-                    leadingIcon={RiMegaphoneLine}
-                    onClick={() => navigate("Notices")}
-                  >
-                    Prepare family notice
-                  </Button>
-                )}
-              </div>
+        {visiblePage === "Review" && approved.length > 0 && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-3 bg-accent-50 rounded-2xl px-4 py-3"
+          >
+            <div className="flex items-center gap-2 text-body-medium text-text-primary me-auto">
+              <RiCheckboxCircleLine
+                aria-hidden
+                className="size-5 text-accent-600 shrink-0"
+              />
+              {approved.length} {approved.length === 1 ? "change" : "changes"}{" "}
+              approved for this day
             </div>
-          )}
+            <div className="row wrap">
+              <span>
+                {count ? count + " still to review" : "All reviews complete"}
+              </span>
+              <Button
+                size="small"
+                leadingIcon={RiPrinterLine}
+                onClick={() => {
+                  printBriefRef.current = true;
+                  navigate("Daily brief");
+                }}
+              >
+                Print daily brief
+              </Button>
+              <Button
+                size="small"
+                variant="ghost"
+                leadingIcon={RiBarChartBoxLine}
+                onClick={() => navigate("Impact")}
+              >
+                View impact
+              </Button>
+              {canNotify && (
+                <Button
+                  size="small"
+                  leadingIcon={RiMegaphoneLine}
+                  onClick={() => navigate("Notices")}
+                >
+                  Prepare family notice
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
         {visiblePage === "Overview" &&
           w.scenario &&
           (w.scenario === "respiratory" || w.scenario === "no-indoor") && (
@@ -545,7 +536,16 @@ function Planner({
           )}
         {visiblePage === "Overview" && (
           <Overview
+            key={data.version}
             {...props}
+            approved={approved.length}
+            addActivity={() => addActivity(date)}
+            printBrief={() => {
+              printBriefRef.current = true;
+              navigate("Daily brief");
+            }}
+            notify={canNotify ? () => navigate("Notices") : undefined}
+            impact={() => navigate("Impact")}
             add={(d, start, end) => edit({ ...empty(d), start, end })}
             timetable={() => navigate("Timetable")}
           />

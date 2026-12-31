@@ -51,9 +51,9 @@ const nav = [
   ["Overview", RiLayoutGridLine],
   ["Timetable", RiCalendar2Line],
   ["Review", RiListCheck3],
-  ["Prevention", RiShieldCheckLine],
   ["Daily brief", RiFileList3Line],
   ["Notices", RiMegaphoneLine],
+  ["Prevention", RiShieldCheckLine],
   ["Impact", RiBarChartBoxLine],
 ] as const;
 export type Page = (typeof nav)[number][0];
@@ -124,10 +124,7 @@ export function PlannerFrame({
       },
       badge:
         label === "Review" && count > 0 ? (
-          <Chip
-            color={page === "Review" ? "neutral" : "orange"}
-            variant="subtle"
-          >
+          <Chip color="neutral" variant="subtle">
             {count}
           </Chip>
         ) : null,
@@ -157,6 +154,37 @@ export function PlannerFrame({
     },
   };
   const events = on(w.items, date);
+  const overview = page === "Overview";
+  const datePicker = (
+    <div className="flex flex-wrap gap-1.5 items-center">
+      <IconButton
+        aria-label="Previous"
+        icon={RiArrowLeftSLine}
+        variant="secondary"
+        title={`Previous ${dateStep}`}
+        onClick={() => move(-1)}
+      />
+      <DatePicker
+        aria-label="Selected date"
+        value={parseDate(date)}
+        onChange={(d) => {
+          if (d) go(d.toString());
+        }}
+      />
+      <IconButton
+        aria-label="Next"
+        icon={RiArrowRightSLine}
+        variant="secondary"
+        title={`Next ${dateStep}`}
+        onClick={() => move(1)}
+      />
+      {date !== now && (
+        <Button variant="secondary" onClick={() => go(now)}>
+          {w.demo ? "Reset date" : "Today"}
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div className="bg-background-full min-h-dvh print:min-h-0">
       {w.demo && (
@@ -169,7 +197,8 @@ export function PlannerFrame({
             <strong className="text-body-2-medium text-text-primary">
               Demo mode
             </strong>
-            {" · "}Sample school and forecast
+            {" · "}Sample <span className="hidden sm:inline">school and </span>
+            forecast
           </p>
           <Button
             variant="ghost"
@@ -257,8 +286,13 @@ export function PlannerFrame({
             </CommandPaletteSection>
           )}
         </CommandPalette>
-        <main className="workspace mx-auto min-w-0 flex-1 max-w-screen-xl flex flex-col gap-4 sm:gap-5 pb-6">
-          <header className="flex items-center justify-between gap-2 border-b border-separator-border pb-3 pt-1 print:hidden">
+        <main
+          className={cx(
+            "workspace mx-auto min-w-0 flex-1 flex flex-col gap-4 sm:gap-5 pb-6",
+            calendar ? "max-w-screen-xl" : "max-w-5xl sm:px-3 xl:px-6",
+          )}
+        >
+          <header className="flex flex-wrap items-center justify-between gap-2 py-1 print:hidden">
             <div className="flex items-center gap-2 min-w-0">
               <div className="lg:hidden">
                 <IconButton
@@ -268,10 +302,21 @@ export function PlannerFrame({
                   onClick={() => toggle(true)}
                 />
               </div>
-              <h1 className="text-title-2-medium sm:text-title-1-medium">
-                {page}
-              </h1>
+              {overview ? (
+                <span className="text-title-3-semibold sm:hidden">
+                  Overview
+                </span>
+              ) : (
+                <h1 className="text-title-2-medium sm:text-title-1-medium">
+                  {page}
+                </h1>
+              )}
             </div>
+            {overview && (
+              <div className="order-last w-full sm:order-none sm:me-auto sm:w-auto">
+                {datePicker}
+              </div>
+            )}
             <div className="flex gap-2 items-center min-w-0">
               <span className="hidden sm:flex items-center min-w-0 gap-1 text-body-medium text-text-secondary">
                 <RiMapPinLine className="size-4 shrink-0" aria-hidden />
@@ -280,7 +325,7 @@ export function PlannerFrame({
               <div className="relative">
                 <IconButton
                   icon={RiNotification3Line}
-                  variant="secondary"
+                  variant="ghost"
                   aria-label="Notifications"
                   title="Notifications"
                   aria-haspopup="dialog"
@@ -295,7 +340,7 @@ export function PlannerFrame({
               </div>
               <IconButton
                 icon={RiRefreshLine}
-                variant="secondary"
+                variant="ghost"
                 aria-label="Refresh forecast and schedule"
                 title="Refresh forecast and schedule"
                 disabled={busy}
@@ -303,69 +348,44 @@ export function PlannerFrame({
               />
             </div>
           </header>
-          <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-            <div className="flex flex-wrap gap-1.5 items-center">
-              <IconButton
-                aria-label="Previous"
-                icon={RiArrowLeftSLine}
-                variant="secondary"
-                title={`Previous ${dateStep}`}
-                onClick={() => move(-1)}
-              />
-              <DatePicker
-                aria-label="Selected date"
-                value={parseDate(date)}
-                onChange={(d) => {
-                  if (d) go(d.toString());
-                }}
-              />
-              <IconButton
-                aria-label="Next"
-                icon={RiArrowRightSLine}
-                variant="secondary"
-                title={`Next ${dateStep}`}
-                onClick={() => move(1)}
-              />
-              {date !== now && (
-                <Button variant="secondary" onClick={() => go(now)}>
-                  {w.demo ? "Reset date" : "Today"}
-                </Button>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {calendar && (
-                <>
-                  <SegmentedControl
-                    aria-label="Timetable view"
-                    selectedKeys={[calendarView]}
-                    onSelectionChange={(keys) => {
-                      const key = [...keys][0];
-                      if (key && Object.hasOwn(calendarViews, key))
-                        changeCalendarView(key as CalendarView);
-                    }}
-                  >
-                    {Object.entries(calendarViews).map(([id, label]) => (
-                      <SegmentedControlItem key={id} id={id}>
-                        {label}
-                      </SegmentedControlItem>
-                    ))}
-                  </SegmentedControl>
-                  <Button
-                    variant="secondary"
-                    leadingIcon={RiUpload2Line}
-                    onClick={upload}
-                  >
-                    Import CSV
+          {!overview && (
+            <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+              {datePicker}
+              <div className="flex flex-wrap items-center gap-2">
+                {calendar && (
+                  <>
+                    <SegmentedControl
+                      aria-label="Timetable view"
+                      selectedKeys={[calendarView]}
+                      onSelectionChange={(keys) => {
+                        const key = [...keys][0];
+                        if (key && Object.hasOwn(calendarViews, key))
+                          changeCalendarView(key as CalendarView);
+                      }}
+                    >
+                      {Object.entries(calendarViews).map(([id, label]) => (
+                        <SegmentedControlItem key={id} id={id}>
+                          {label}
+                        </SegmentedControlItem>
+                      ))}
+                    </SegmentedControl>
+                    <Button
+                      variant="secondary"
+                      leadingIcon={RiUpload2Line}
+                      onClick={upload}
+                    >
+                      Import CSV
+                    </Button>
+                  </>
+                )}
+                {calendar && (
+                  <Button leadingIcon={RiAddLine} onClick={add}>
+                    Add activity
                   </Button>
-                </>
-              )}
-              {(calendar || page === "Overview") && (
-                <Button leadingIcon={RiAddLine} onClick={add}>
-                  Add activity
-                </Button>
-              )}
+                )}
+              </div>
             </div>
-          </div>
+          )}
           {children}
         </main>
       </div>

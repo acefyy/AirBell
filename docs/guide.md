@@ -11,6 +11,12 @@
 
 Teachers can edit schedules and review changes. Administrators also manage school settings, membership and public notices.
 
+## Review the school day
+
+Start in **Overview**. **Activities** shows the current times and proposed changes. Select a row to edit the activity. Choose **Preview day plan** to approve changes together, or **Review individually** to decide one at a time. Open **Why this change?** for the reason behind a suggestion.
+
+Choose **Forecast** to see hourly air quality and upcoming reviews. **Find time** shows available times for a new activity. After saving, check its new time in **Activities**. The **Timetable** includes indoor sessions as well.
+
 ## Planning rules
 
 - **Forecast coverage.** The server requests five days of hourly US AQI, PM₂.₅ and PM₁₀ from [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api), using [CAMS](https://atmosphere.copernicus.eu/) data. [Location search](https://open-meteo.com/en/docs/geocoding-api) uses Open-Meteo and GeoNames. Times display in the school timezone. The server caches forecasts for 15 minutes and rechecks at approval, reusing data up to one minute old. Open dashboards mark data unknown after an hour.

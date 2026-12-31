@@ -2,7 +2,6 @@
 import { ImpactBreakdown } from "@/components/ImpactBreakdown";
 import { useMemo, useState } from "react";
 import {
-  RiArrowRightLine,
   RiCheckboxMultipleLine,
   RiCalendarScheduleLine,
 } from "@remixicon/react";
@@ -15,14 +14,8 @@ import {
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Chip } from "@/components/base/badges/chip";
-import { ProgressTrack } from "@/components/base/progress/progress";
 import { day, type Workspace, type Forecast } from "@/lib/model";
-import {
-  source,
-  summary,
-  retainedMinutes,
-  reviewThreshold,
-} from "@/lib/engine";
+import { source, retainedMinutes, reviewThreshold } from "@/lib/engine";
 import { previewDay } from "@/lib/day-plan";
 import { cx } from "@/utils/cx";
 import type { Run } from "./Forms";
@@ -75,86 +68,36 @@ export function DayPlan({
     >
       <ModalHeader
         title={"Day plan · " + day(date).toFormat("cccc, d LLL")}
-        description="Select changes to try them together. High priority activities get the first available times."
+        description="Choose which changes to approve. Times update as you select activities."
         showCloseButton={!saving}
       />
       <ModalBody>
         <div className="flex flex-col gap-4">
           <div
-            className="rounded-2xl bg-background-secondary-default p-4 flex flex-col gap-3"
+            className="rounded-2xl bg-background-secondary-default p-4 text-body-2-regular"
             aria-live="polite"
           >
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="text-body-medium text-text-primary">
-                Outdoor minutes at or above{" "}
-                {w.school.precautionLimit
-                  ? "each activity’s review threshold"
-                  : w.school.limit + " US AQI"}
-              </span>
-              {!incomplete && before > after && (
-                <Chip color="blue">{before - after} fewer min</Chip>
-              )}
-            </div>
-            {[before, after].map((value, i) => (
-              <div
-                key={i}
-                className="grid grid-cols-[auto_1fr_auto] gap-3 items-center text-body-2-medium tabular-nums"
-              >
-                <span className="w-16">{i ? "Proposed" : "Current"}</span>
-                <ProgressTrack
-                  size="lg"
-                  className={
-                    i ? "text-accent-500" : "text-foreground-icon-secondary"
-                  }
-                  percentage={(value / Math.max(before, 1)) * 100}
-                />
-                <span className="w-14 text-end">{value} min</span>
-              </div>
-            ))}
-            <p className="text-body-2-regular">
-              {preserved} activity minutes preserved by moving indoors or
-              changing time. {missingMinutes} outdoor minutes without forecast
-              coverage.
-            </p>
-            {!incomplete && (
-              <ImpactBreakdown data={breakdown} demo={!!w.demo} />
-            )}
-            {incomplete && (
+            {incomplete ? (
               <p>
-                Partial totals only. Activities with missing coverage need
-                manual review.
+                {missingMinutes} outdoor minutes have no forecast. Review these
+                activities manually.
               </p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <strong className="text-body-medium">
+                    Outdoor time at or above the limit
+                  </strong>
+                  {before > after && (
+                    <Chip color="blue">{before - after} fewer min</Chip>
+                  )}
+                </div>
+                <p className="mt-1">
+                  {before} min on the timetable · {after} min with these changes
+                </p>
+              </>
             )}
           </div>
-          {rooms.length > 0 && (
-            <fieldset className="min-w-0 flex flex-col gap-2">
-              <legend className="text-body-medium">
-                Exclude rooms from this plan
-              </legend>
-              <p className="text-body-2-regular text-text-secondary">
-                If a room fails a local check, select it to recalculate
-                alternatives for this plan only.
-              </p>
-              <div className="flex flex-wrap gap-3 wrap-anywhere">
-                {rooms.map((room) => (
-                  <Checkbox
-                    key={room}
-                    isDisabled={saving}
-                    isSelected={excludedRooms.includes(room)}
-                    onChange={(checked) =>
-                      setExcludedRooms(
-                        checked
-                          ? [...excludedRooms, room]
-                          : excludedRooms.filter((name) => name !== room),
-                      )
-                    }
-                  >
-                    {room}
-                  </Checkbox>
-                ))}
-              </div>
-            </fieldset>
-          )}
           <div className="flex items-center justify-between gap-2">
             <Checkbox
               isSelected={all && n > 0}
@@ -200,23 +143,33 @@ export function DayPlan({
                       {a.name}
                     </span>
                   )}
-                  <span className="text-caption-1-medium">
-                    {a.groupSize && a.groupSize + " participants · "}
-                    {a.priority === "High" ? "High priority · " : ""}
-                    {p.peak === null ? "Unknown" : "Peak " + p.peak + " AQI"}
+                  <span className="text-caption-1-medium text-text-secondary">
+                    {p.peak === null
+                      ? "Forecast unknown"
+                      : "Peak AQI " + p.peak}
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-x-2 gap-y-1 items-center text-body-2-regular">
-                  <span>{summary(a)}</span>
-                  {p.after && (
+                <p className="text-body-2-regular">
+                  {p.after && p.action === "Reschedule" ? (
                     <>
-                      <RiArrowRightLine aria-hidden className="size-4" />
-                      <span className="text-body-2-medium text-text-primary">
-                        {summary(p.after)}
-                      </span>
+                      Move from {a.start} to{" "}
+                      <strong>
+                        {p.after.start}–{p.after.end}
+                      </strong>
+                    </>
+                  ) : (
+                    <>
+                      {a.start}–{a.end}
+                      {p.after && (
+                        <strong>
+                          {p.after.outdoor
+                            ? " · Switch to light activity"
+                            : " · Move to " + p.after.room}
+                        </strong>
+                      )}
                     </>
                   )}
-                </div>
+                </p>
                 {a.extraPrecautions && (
                   <div className="rounded-xl bg-background-primary-default p-3 text-body-2-regular">
                     <strong>Extra respiratory precautions</strong>
@@ -235,19 +188,72 @@ export function DayPlan({
                     )}
                   </div>
                 )}
-                <p className="text-body-2-regular">
-                  <span className="text-body-2-medium text-text-primary">
-                    {p.after ? p.action : "Review separately"}
-                  </span>{" "}
-                  · {p.reason}
-                </p>
+                {p.after ? (
+                  <>
+                    {!p.after.outdoor && (
+                      <p className="text-body-2-regular">
+                        Check indoor air and room suitability before moving.
+                      </p>
+                    )}
+                    <details className="text-body-2-regular text-text-secondary">
+                      <summary className="cursor-pointer text-body-2-medium">
+                        Why this change?
+                      </summary>
+                      <p className="mt-1">{p.reason}</p>
+                    </details>
+                  </>
+                ) : (
+                  <p className="text-body-2-regular">{p.reason}</p>
+                )}
               </section>
             ))}
           </div>
-          <p className="text-body-2-regular">
+          {rooms.length > 0 && (
+            <fieldset className="min-w-0 flex flex-col gap-2">
+              <legend className="text-body-medium">
+                Exclude rooms from this plan
+              </legend>
+              <p className="text-body-2-regular text-text-secondary">
+                Select any room you can’t use. We’ll check for another option.
+              </p>
+              <div className="flex flex-wrap gap-3 wrap-anywhere">
+                {rooms.map((room) => (
+                  <Checkbox
+                    key={room}
+                    isDisabled={saving}
+                    isSelected={excludedRooms.includes(room)}
+                    onChange={(checked) =>
+                      setExcludedRooms(
+                        checked
+                          ? [...excludedRooms, room]
+                          : excludedRooms.filter((name) => name !== room),
+                      )
+                    }
+                  >
+                    {room}
+                  </Checkbox>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {!incomplete && (
+            <details className="text-body-2-regular text-text-secondary">
+              <summary className="cursor-pointer text-body-2-medium">
+                How the minutes are calculated
+              </summary>
+              <div className="mt-3 flex flex-col gap-3">
+                <p>
+                  {preserved} activity minutes preserved by moving indoors or
+                  changing time.
+                </p>
+                <ImpactBreakdown data={breakdown} demo={!!w.demo} />
+              </div>
+            </details>
+          )}
+          <p className="text-body-2-regular text-text-secondary">
             {!f.demo && source(false) + " · "}
-            {w.school.zone}. Only the selected occurrences will change. Other
-            dates and parent notices stay as they are.
+            {w.school.zone}. Approval changes this date only. Share family
+            notices separately.
           </p>
           {n > 200 && (
             <p className="error">Choose up to 200 changes at once.</p>

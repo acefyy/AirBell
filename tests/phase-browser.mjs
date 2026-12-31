@@ -97,7 +97,22 @@ try {
   assert.equal(await gym.getByRole("row", { name: "Tue" }).getAttribute("aria-selected"), "true");
   await click("Close settings");
   console.log("Room blocks saved and restored");
+  await see("3 activities need review");
+  const schedule = p.getByRole("grid", { name: "Outdoor schedule" });
+  await schedule.getByText("Morning assembly", { exact: true }).waitFor();
+  assert.equal(await schedule.getByText("Move to Main hall", {exact:true}).filter({visible:true}).count(),1);
+  await p.getByRole("radio", {name:"Forecast",exact:true}).click();
+  await see("Air quality forecast");
+  assert.equal(await schedule.count(),0);
+  await p.getByRole("radio", {name:"Find time",exact:true}).click();
+  await see("Outdoor time finder");
+  await fit();
+  await p.getByRole("radio", {name:"Activities",exact:true}).click();
   await click("Preview day plan");
+  const why = p.getByRole("dialog").getByText("Why this change?").first();
+  await why.click();
+  await see("Verify indoor air and suitability");
+  await why.click();
   const hall = p.getByRole("dialog").getByText("Main hall", { exact: true });
   await hall.click();
   await see("65 fewer min");
@@ -128,6 +143,7 @@ try {
     await click("Menu");
     await p.getByRole("dialog").getByRole("button", { name: "Impact" }).click();
   }
+  await p.getByText("Explore the Lahore replay", { exact: true }).click();
   await see("Lahore · historical replay");
   await click("Heavy smog");
   await see("155 → 155 flagged outdoor minutes");

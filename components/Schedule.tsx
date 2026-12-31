@@ -15,15 +15,10 @@ import {
   RiArrowRightLine,
   RiCheckLine,
   RiArrowGoBackLine,
-  RiCalendarCheckLine,
-  RiTimeLine,
-  RiHome4Line,
-  RiCalendarScheduleLine,
   RiAddLine,
 } from "@remixicon/react";
 import { DayPlanButton } from "./DayPlan";
 import { ProgressTrack } from "@/components/base/progress/progress";
-import { StatCards } from "@/components/application/dashboard/stat-cards";
 import { IconButton } from "@/components/base/buttons/icon-button";
 import {
   SegmentedControl,
@@ -625,9 +620,6 @@ export function Review({
   );
 }
 export function Impact({ w, f, date }: ScheduleProps) {
-  const active = w.history.filter(
-    (h) => h.before.date === date && h.status !== "Undone",
-  );
   const { approved, totals, missing, originalMissing, breakdown } = impact(
     w,
     f,
@@ -641,39 +633,6 @@ export function Impact({ w, f, date }: ScheduleProps) {
     .reduce((n, h) => n + retainedMinutes(h.before, h.after!), 0);
   return (
     <>
-      <StatCards
-        stats={[
-          {
-            icon: RiCalendarCheckLine,
-            label: "Decisions",
-            value: String(active.length),
-            color: "neutral",
-          },
-          {
-            icon: RiCalendarScheduleLine,
-            label: "Rescheduled",
-            value: String(
-              approved.filter((h) => h.action === "Reschedule").length,
-            ),
-            color: "blue",
-          },
-          {
-            icon: RiHome4Line,
-            label: "Moved indoors",
-            value: String(
-              approved.filter((h) => h.action === "Move indoors").length,
-            ),
-            color: "blue",
-          },
-          {
-            icon: RiTimeLine,
-            label: "Time preserved",
-            value: String(preserved),
-            caption: "min",
-            color: "neutral",
-          },
-        ]}
-      />
       <section className="panel">
         <h2>Outdoor time at or above the limit</h2>
         <p>Each activity uses its own review threshold.</p>
@@ -699,7 +658,14 @@ export function Impact({ w, f, date }: ScheduleProps) {
           change of time.
         </p>
         {!!approved.length && (
-          <ImpactBreakdown data={breakdown} demo={!!w.demo} />
+          <details>
+            <summary className="cursor-pointer text-body-2-medium text-text-secondary">
+              Show impact breakdown
+            </summary>
+            <div className="mt-3">
+              <ImpactBreakdown data={breakdown} demo={!!w.demo} />
+            </div>
+          </details>
         )}
         {precautionChanges.length > 0 && (
           <div className="flex flex-col gap-3 rounded-2xl bg-accent-50 p-4">

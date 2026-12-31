@@ -2,7 +2,7 @@
 
 AirBell helps schools decide when to hold outdoor activities. It checks the timetable against hourly air quality forecasts, then looks for an available indoor space or a time with a lower forecast. Staff decide which changes go on the timetable.
 
-![AirBell showing the hourly forecast, three activities awaiting review and open times for the week at a fictional school](docs/overview.png)
+![AirBell showing the outdoor schedule and three suggested changes at a fictional school](docs/overview.png)
 
 ## Environmental Development · Can schools just move recess later?
 

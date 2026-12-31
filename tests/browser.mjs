@@ -189,11 +189,14 @@ try {
   await click("Menu");
   await p.getByRole("dialog").getByRole("button", { name: "Overview" }).click();
   await click("Reset date");
+  await p.getByRole("radio", { name: "Forecast", exact: true }).click();
   await p.getByText("PM₁₀", { exact: true }).click();
   await see("Hourly concentration");
   await p.getByText("US AQI", { exact: true }).click();
   await click("Next");
   await see("Dec 29, 2026");
+  await see("Air quality forecast");
+  await p.getByRole("radio", { name: "Activities", exact: true }).click();
   await click("Reset date");
   await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await snap("overview", 320);
@@ -421,6 +424,7 @@ try {
   await click("Preview day plan");
   const dialog = p.getByRole("dialog");
   await dialog.getByText("95 fewer min").waitFor();
+  await dialog.getByText("How the minutes are calculated").click();
   await dialog.getByText("7,550 fewer participant-minutes").waitFor();
   await dialog.getByText("Grade 6 PE", { exact: true }).click();
   await dialog.getByText("50 fewer min").waitFor();
@@ -514,6 +518,7 @@ try {
   await click("Unpublish");
   await p.getByText("Draft",{exact:true}).first().waitFor();
   await click("Overview");
+  await p.getByRole("radio", { name: "Find time", exact: true }).click();
   await p.getByText("45 min", { exact: true }).first().click();
   await click("Add activity on Tue, 29 Dec at 14:00");
   assert.equal(await p.getByLabel("First date").inputValue(), "2026-12-29");
@@ -536,6 +541,7 @@ try {
     .waitFor();
   await click("Preview day plan");
   await dialog.getByText("65 fewer min", { exact: true }).waitFor();
+  await dialog.getByText("How the minutes are calculated").click();
   await dialog.locator("dl").getByText("30 min", { exact: true }).waitFor();
 
   await p.goto(base);
@@ -545,6 +551,7 @@ try {
     .waitFor();
   await click("Preview day plan");
   await dialog.getByText("115 fewer min", { exact: true }).waitFor();
+  await dialog.getByText("How the minutes are calculated").click();
   await dialog.getByText(/115 activity minutes preserved/).waitFor();
   await dialog.getByText(/20 min retained · Activity room/).waitFor();
   await dialog

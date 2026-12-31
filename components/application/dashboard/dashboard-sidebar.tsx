@@ -100,16 +100,14 @@ function NavItem({
         "flex items-center justify-between overflow-hidden rounded-2lg p-2 min-h-10 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
         "transition-[width,background-color] duration-300 ease-in-out",
         collapsed ? "w-9" : "w-full",
-        isSelected
-          ? "bg-linear-to-b from-accent-500 to-accent-600 shadow-nav-selected"
-          : "hover:bg-background-secondary-hover",
+        isSelected ? "bg-accent-100" : "hover:bg-background-secondary-hover",
       )}
     >
       <span className="flex min-w-0 items-center gap-2">
         <Icon
           className={cx(
             "size-5 shrink-0",
-            isSelected ? "text-text-white" : "text-foreground-icon-secondary",
+            isSelected ? "text-accent-700" : "text-foreground-icon-secondary",
           )}
           aria-hidden
         />
@@ -117,7 +115,7 @@ function NavItem({
           <span
             className={cx(
               "text-body-medium whitespace-nowrap",
-              isSelected ? "text-text-white" : "text-text-secondary",
+              isSelected ? "text-accent-700" : "text-text-secondary",
             )}
           >
             {label}
@@ -227,12 +225,12 @@ export function DashboardSidebar({
         // 5px of padding, or 6px of padding where there is no border.
         flat
           ? "bg-background-full p-1.5"
-          : "rounded-3xl border border-border-button-white bg-background-secondary-default p-[5px] shadow-sidebar",
+          : "rounded-3xl bg-background-secondary-default p-2",
         "transition-[width] duration-300 ease-in-out",
         // Collapsed rail keeps the 60px spec: those 6px and the content's own
         // 6px on each side leave an exactly 36px column, so the w-9 (36px)
         // icon items center.
-        collapsed ? "w-[60px]" : fluid ? "w-full lg:w-[260px]" : "w-[260px]",
+        collapsed ? "w-[60px]" : fluid ? "w-full lg:w-60" : "w-60",
         "gap-3",
       )}
     >
@@ -304,14 +302,31 @@ export function DashboardSidebar({
           <nav aria-label="Planner" className="flex flex-col gap-1">
             {!collapsed && (
               <span className="text-caption-1-medium text-text-tertiary px-2 pb-1">
-                Workspace
+                Planning
               </span>
             )}
-            {items.filter((i) => i.label !== "Settings").map(nav)}
+            {items
+              .filter((i) =>
+                ["Overview", "Timetable", "Review"].includes(i.label),
+              )
+              .map(nav)}
+            {!collapsed && (
+              <span className="text-caption-1-medium text-text-tertiary px-2 pt-5 pb-1">
+                School tools
+              </span>
+            )}
+            {items
+              .filter(
+                (i) =>
+                  !["Overview", "Timetable", "Review", "Settings"].includes(
+                    i.label,
+                  ),
+              )
+              .map(nav)}
           </nav>
           <div className="mt-auto flex flex-col gap-1">
             {!collapsed && (
-              <div className="flex items-center gap-2 rounded-xl border border-border-button-default bg-background-primary-default p-3 mb-3">
+              <div className="flex items-center gap-2 p-2 mb-1">
                 <Avatar
                   initials={school
                     .split(/\s+/)
