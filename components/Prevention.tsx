@@ -19,7 +19,8 @@ import { Button, Field } from "./ui";
 import { PreventionHistory } from "./PreventionHistory";
 import type { Run } from "./Forms";
 import type { ScheduleProps } from "./Schedule";
-import { preventionSummary } from "@/lib/prevention";
+import { PreventionSummary } from "./PreventionSummary";
+import { preventionSummary, readinessTasks as tasks } from "@/lib/prevention";
 import { day, on, type PreventionRecord } from "@/lib/model";
 import { measure, needsReview, reviewThreshold } from "@/lib/engine";
 
@@ -31,17 +32,6 @@ const blank = (date: string): PreventionRecord => ({
   observation: "unknown",
   referred: false,
 });
-const tasks = [
-  ["checkedGuidance", "Checked forecast and applicable local guidance"],
-  [
-    "checkedReadiness",
-    "Confirmed staff readiness and access to existing individual asthma action plans",
-  ],
-  [
-    "communicated",
-    "Briefed supervising staff on schedule changes and symptom response",
-  ],
-] as const;
 export function Prevention({
   w,
   f,
@@ -69,10 +59,18 @@ export function Prevention({
     matched,
     previous: prior,
     current,
-    open,
   } = preventionSummary(w.prevention ?? [], date);
   return (
     <>
+      <PreventionSummary
+        w={w}
+        date={date}
+        go={go}
+        busy={busy}
+        dirty={
+          JSON.stringify(previous ?? blank(date)) !== JSON.stringify(record)
+        }
+      />
       {(pending.length > 0 || precaution.length > 0 || unknown.length > 0) && (
         <section className="panel">
           <div className="row spread wrap">
@@ -427,19 +425,6 @@ export function Prevention({
             cases, an outbreak or a cause.
           </small>
         </div>
-        {open.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p>
-              {open.length} open across all dates through{" "}
-              {day(date).toFormat("d LLL yyyy")}
-            </p>
-            {open[0] !== date && (
-              <Button size="small" onClick={() => go(open[0])}>
-                Review oldest · {day(open[0]).toFormat("d LLL yyyy")}
-              </Button>
-            )}
-          </div>
-        )}
         <Table aria-label="Seven-day follow-up">
           <TableHeader>
             <TableColumn isRowHeader>Day</TableColumn>

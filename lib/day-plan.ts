@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 import { day, on, type Workspace, type Forecast } from "./model";
 import {
   compareSchedules,
@@ -27,6 +28,7 @@ export function previewDay(
   date: string,
   excluded = new Set<string>(),
   excludedRooms: string[] = [],
+  startsAfter = "",
 ) {
   const events = on(w.items, date);
   const working: Workspace = {
@@ -35,7 +37,7 @@ export function previewDay(
     items: events.map((a) => ({ ...a, weekly: false, skip: [] })),
   };
   const queue = events
-    .filter((a) => needsReview(a, w, f))
+    .filter((a) => a.start > startsAfter && needsReview(a, w, f))
     .sort(
       (a, b) => Number(b.priority === "High") - Number(a.priority === "High"),
     );
@@ -56,8 +58,11 @@ export function previewDay(
     totals: [before, after],
     breakdown,
     missingMinutes,
+    originalMissing,
   } = compareSchedules(
-    events.map((before, i) => ({ before, after: working.items[i] })),
+    events
+      .map((before, i) => ({ before, after: working.items[i] }))
+      .filter(({ before }) => before.start > startsAfter),
     w.school,
     f,
   );
@@ -71,6 +76,7 @@ export function previewDay(
   return {
     preserved,
     missingMinutes,
+    originalMissing,
     breakdown,
     rows,
     choices,
@@ -94,6 +100,20 @@ export function approveDay(
     new Set(choices.map((c) => c.id)).size !== choices.length
   )
     throw Error("Choose distinct activities");
+  if (!w.demo) {
+    const now = DateTime.now()
+      .setZone(w.school.zone)
+      .toFormat("yyyy-MM-dd HH:mm");
+    const selected = new Set(choices.map((choice) => choice.id));
+    if (
+      on(w.items, date).some(
+        (a) => selected.has(a.id) && date + " " + a.start <= now,
+      )
+    )
+      throw Error(
+        "An activity has already started. Refresh the schedule and review again.",
+      );
+  }
   const draft = {
     ...w,
     school: availableSchool(w, excludedRooms),

@@ -7,10 +7,12 @@ import "./info-page.css";
 export function InfoPage({
   title,
   intro,
+  urdu = false,
   children,
 }: {
   title: string;
   intro: string;
+  urdu?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -18,7 +20,7 @@ export function InfoPage({
       <header>
         <Brand />
         <FlightLink href="/" className="infoBack">
-          <ArrowLeft aria-hidden /> Home
+          <ArrowLeft aria-hidden /> {urdu ? "صفحۂ اول" : "Home"}
         </FlightLink>
       </header>
       <main>
@@ -27,9 +29,9 @@ export function InfoPage({
         {children}
       </main>
       <footer aria-label="Policies and support">
-        <FlightLink href="/privacy">Privacy</FlightLink>
-        <FlightLink href="/terms">Terms</FlightLink>
-        <FlightLink href="/support">Support</FlightLink>
+        <FlightLink href="/privacy">{urdu ? "رازداری" : "Privacy"}</FlightLink>
+        <FlightLink href="/terms">{urdu ? "شرائط" : "Terms"}</FlightLink>
+        <FlightLink href="/support">{urdu ? "مدد" : "Support"}</FlightLink>
       </footer>
     </div>
   );

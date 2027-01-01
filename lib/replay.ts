@@ -1,6 +1,7 @@
 import archive from "./lahore.json";
 import { normalize } from "./forecast";
-import { on, seed, day, shift } from "./model";
+import { on, seed, day, shift, clock, minutes } from "./model";
+import type { Scenario } from "./simulation";
 import { previewDay } from "./day-plan";
 import { measure } from "./engine";
 
@@ -10,31 +11,54 @@ export const dates = Array.from({ length: 91 }, (_, i) =>
   shift("2024-09-01", i),
 ).filter((d) => day(d).weekday <= 5);
 const data = normalize(archive);
+const template = seed("standard");
+const timetable = on(template.items, "2026-12-28");
 export function replay(
   date: string,
   rooms: boolean,
   restricted: boolean,
   hallForPE = false,
+  scenario?: Scenario,
 ) {
   if (!dates.includes(date)) throw Error("Choose a weekday in the archive");
-  const w = seed("standard");
+  const w = { ...template };
   w.school = {
     ...w.school,
     city: "Lahore",
     lat: 31.52,
     lon: 74.36,
+    ...(scenario && {
+      open: scenario.open,
+      close: scenario.close,
+      limit: scenario.limit,
+      rooms: [scenario.hall && "Main hall", scenario.gym && "Gym"]
+        .filter(Boolean)
+        .join(", "),
+      roomLimits: [
+        { room: "Main hall", capacity: scenario.hallCapacity },
+        { room: "Gym", capacity: scenario.gymCapacity },
+      ],
+    }),
     restriction: restricted ? "Simulated local restriction" : "",
   };
-  w.items = on(w.items, "2026-12-28").map((a, i) => ({
-    ...a,
-    id: String(i),
-    alternative:
-      hallForPE && a.type === "Physical education"
-        ? "Main hall"
-        : a.alternative,
-    date,
-    weekly: false,
-  }));
+  w.items = timetable.map((a, i) => {
+    const session = scenario?.sessions.find((s) => s.type === a.type);
+    return {
+      ...a,
+      ...(session && {
+        groupSize: session.people,
+        end: clock(minutes(a.start) + session.duration),
+        flexible: a.flexible && !!scenario?.flexible,
+      }),
+      id: String(i),
+      alternative:
+        hallForPE && a.type === "Physical education"
+          ? "Main hall"
+          : a.alternative,
+      date,
+      weekly: false,
+    };
+  });
   const from = day(date).toMillis();
   const f = {
     ...data,
@@ -48,10 +72,16 @@ export function replay(
     new Set(),
     rooms ? [] : ["Main hall", "Gym"],
   );
-  const hours = f.hours.slice(2, 10).map((h, i) => ({
-    time: String(i + 7).padStart(2, "0") + ":00",
-    aqi: h.aqi,
-  }));
+  const hours = f.hours
+    .map((h) => ({
+      time: clock((h.t - from) / 60000 + 300),
+      aqi: h.aqi,
+    }))
+    .filter(
+      (h) =>
+        h.time < w.school.close &&
+        minutes(h.time) + 60 > minutes(w.school.open),
+    );
   return {
     ...plan,
     hours,

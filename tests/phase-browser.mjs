@@ -72,7 +72,7 @@ try {
     await click(answer);
   await see("Before 3 / 3 · After 3 / 3");
   await p.getByLabel("Search topics or claims").fill("particles");
-  await see("1 of 9 claims");
+  await see("1 of 15 claims");
   await fit();
   console.log("Learning passed");
   await p.goto(base + "/planner?demo");

@@ -69,6 +69,7 @@ export function Overview({
   edit,
   timetable,
   openPlan,
+  openWeek,
   add,
   addActivity,
   printBrief,
@@ -77,6 +78,7 @@ export function Overview({
 }: ScheduleProps & {
   timetable: () => void;
   openPlan: () => void;
+  openWeek: () => void;
   add: (date: string, start: string, end: string) => void;
   addActivity: () => void;
   printBrief: () => void;
@@ -153,6 +155,13 @@ export function Overview({
                 Preview day plan
               </Button>
             )}
+            <Button
+              variant="secondary"
+              leadingIcon={RiCalendarLine}
+              onClick={openWeek}
+            >
+              Plan my week
+            </Button>
             {count > 0 && (
               <Button
                 variant={choices.length ? "ghost" : "primary"}

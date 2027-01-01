@@ -395,3 +395,22 @@ input[dir="rtl"] {
   text-align: start;
   line-height: 1.7;
 }
+
+@media print {
+  body:has(.preventionPrint) :is(div, main):has(.preventionPrint) {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+  }
+  body:has(.preventionPrint) :is(div, main):has(.preventionPrint) > :not(:has(.preventionPrint), .preventionPrint) {
+    display: none;
+  }
+  .workspace .preventionPrint {
+    display: block;
+    margin: 1cm;
+    overflow-wrap: anywhere;
+  }
+  .preventionPrint h2 { margin-block: 1rem .5rem; break-after: avoid; }
+  .preventionPrint p { margin-block: .4rem; break-inside: avoid; }
+}

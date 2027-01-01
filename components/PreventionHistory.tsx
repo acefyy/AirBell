@@ -1,3 +1,4 @@
+import { ProgressTrack } from "@/components/base/progress/progress";
 import { historyWeeks } from "@/lib/prevention";
 import { day, type PreventionRecord } from "@/lib/model";
 import { Button } from "./ui";
@@ -22,6 +23,37 @@ export function PreventionHistory({
         school-hours forecast peak saved at the first covered check. This cannot
         establish a cause or diagnose illness.
       </p>
+      <div className="grid gap-3 rounded-2xl bg-background-secondary-default p-4">
+        <h3 className="text-body-medium">
+          Days with reports among checked days
+        </h3>
+        {[...weeks].reverse().map((w) => (
+          <div className="grid gap-1" key={w.end}>
+            <div className="row spread wrap text-body-2-regular">
+              <span>
+                {day(w.start).toFormat("d LLL")} –{" "}
+                {day(w.end).toFormat("d LLL")}
+              </span>
+              <strong>
+                {w.checked
+                  ? w.reportedDays + " of " + w.checked + " checked"
+                  : "No checks"}
+              </strong>
+            </div>
+            {w.checked > 0 && (
+              <ProgressTrack
+                size="lg"
+                className="text-accent-600"
+                percentage={(100 * w.reportedDays) / w.checked}
+              />
+            )}
+          </div>
+        ))}
+        <small>
+          Unchecked days are excluded. Changes in attendance or how often staff
+          check can affect these comparisons.
+        </small>
+      </div>
       {weeks.map((w) => (
         <details
           key={w.start}

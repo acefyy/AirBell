@@ -50,6 +50,7 @@ export function historyWeeks(records: PreventionRecord[], date: string) {
       end,
       rows,
       checked: checked.length,
+      reportedDays: checked.filter((r) => r.observation === "reported").length,
       counted: counted.length,
       paired: paired.length,
       reports: counted.length
@@ -64,3 +65,35 @@ export function historyWeeks(records: PreventionRecord[], date: string) {
     };
   });
 }
+
+// An unrecorded response and a request for further action are different tasks.
+export function followUps(records: PreventionRecord[], through: string) {
+  return records
+    .filter(
+      (r) =>
+        r.date <= through &&
+        ((r.observation === "reported" && !r.referred) ||
+          r.review === "Further action needed"),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((r) => ({
+      date: r.date,
+      owner: r.owner ?? "Unassigned",
+      task:
+        r.observation === "reported" && !r.referred
+          ? "Response pending"
+          : "Further action needed",
+    }));
+}
+
+export const readinessTasks = [
+  ["checkedGuidance", "Checked forecast and applicable local guidance"],
+  [
+    "checkedReadiness",
+    "Confirmed staff readiness and access to existing individual asthma action plans",
+  ],
+  [
+    "communicated",
+    "Briefed supervising staff on schedule changes and symptom response",
+  ],
+] as const;

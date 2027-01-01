@@ -16,6 +16,8 @@ import {
 import { Results } from "@/components/Results";
 import { DailyBrief } from "@/components/DailyBrief";
 import { DayPlan } from "@/components/DayPlan";
+import { WeekPlan } from "@/components/WeekPlan";
+import { followUps } from "@/lib/prevention";
 import { Prevention } from "@/components/Prevention";
 import { Overview } from "@/components/Overview";
 import { Month } from "@/components/Month";
@@ -107,6 +109,7 @@ function Planner({
     [page, show] = useState<Page>("Overview"),
     [item, edit] = useState<Activity>(),
     [planning, planDay] = useState(false),
+    [weekly, planWeek] = useState(false),
     [upload, importing] = useState(false),
     [busy, wait] = useState(false),
     [copiedAccount, setCopiedAccount] = useState(false),
@@ -181,7 +184,7 @@ function Planner({
       }
       set(d);
       close();
-      if (args.op === "approveDay") navigate("Overview");
+      if (args.op === "approveDay" && !weekly) navigate("Overview");
       if (args.op === "decide" && args.accept) window.scrollTo(0, 0);
       return true;
     } catch (e) {
@@ -343,6 +346,10 @@ function Planner({
     edit: (a: Activity) => edit(a),
     review,
     openPlan: () => planDay(true),
+    openWeek: () => {
+      fail("");
+      planWeek(true);
+    },
   };
   const count = pending(w, f, date).length;
   const addActivity = (d: string) => {
@@ -367,6 +374,7 @@ function Planner({
     (n) => n.published && outdatedNotice(n, current),
   );
 
+  const reminders = followUps(w.prevention ?? [], today(s, w.demo));
   const notifications = [
     ...(count > 0
       ? [
@@ -405,21 +413,22 @@ function Planner({
           },
         ]
       : []),
-    ...[...(w.prevention ?? [])]
-      .filter((record) => record.observation === "reported" && !record.referred)
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 1)
-      .map((record) => ({
-        id: "prevention",
-        title: "Respiratory follow-up due",
-        description: "A staff report is awaiting a response in Prevention.",
-        timestamp: day(record.date).toFormat("d LLL"),
-        label: "Open prevention",
-        open: () => {
-          go(record.date);
-          navigate("Prevention");
-        },
-      })),
+    ...reminders.slice(0, 1).map((record) => ({
+      id: "prevention",
+      title: "Respiratory follow-up due",
+      description:
+        reminders.length +
+        " open · Oldest first · " +
+        record.owner +
+        " · " +
+        record.task,
+      timestamp: day(record.date).toFormat("d LLL"),
+      label: "Open prevention",
+      open: () => {
+        go(record.date);
+        navigate("Prevention");
+      },
+    })),
   ].map(({ label, ...item }) => ({
     ...item,
     category: "activity" as const,
@@ -567,6 +576,11 @@ function Planner({
               />
             )}
             {calendarView === "week" && (
+              <Button className="self-start" onClick={props.openWeek}>
+                Plan my week
+              </Button>
+            )}
+            {calendarView === "week" && (
               <Week
                 {...props}
                 filter={scheduleFilter}
@@ -631,6 +645,17 @@ function Planner({
           teachers={teachers}
           run={run}
           dialog={{ open: settingsOpen, close: closeSettings, busy, error }}
+        />
+      )}
+      {weekly && (
+        <WeekPlan
+          {...{ w, f, date, run, error, busy }}
+          close={() => planWeek(false)}
+          openDate={(selected) => {
+            go(selected);
+            planWeek(false);
+            navigate("Overview");
+          }}
         />
       )}
       {planning && (

@@ -33,15 +33,24 @@ export function DayPlan({
   date,
   run,
   close,
+  week,
 }: {
   w: Workspace;
   f: Forecast;
   date: string;
   run: Run;
   close: () => void;
+  week?: {
+    startsAfter: string;
+    error: string;
+    rooms: string[];
+    approved: (rooms: string[]) => void;
+  };
 }) {
   const [excluded, setExcluded] = useState(new Set<string>());
-  const [excludedRooms, setExcludedRooms] = useState<string[]>([]);
+  const [excludedRooms, setExcludedRooms] = useState<string[]>(
+    week?.rooms ?? [],
+  );
   const [saving, wait] = useState(false);
   const {
     rows,
@@ -53,8 +62,8 @@ export function DayPlan({
     missingMinutes,
     breakdown,
   } = useMemo(
-    () => previewDay(w, f, date, excluded, excludedRooms),
-    [w, f, date, excluded, excludedRooms],
+    () => previewDay(w, f, date, excluded, excludedRooms, week?.startsAfter),
+    [w, f, date, excluded, excludedRooms, week?.startsAfter],
   );
   const rooms = [
     ...new Set(rows.map(({ a }) => a.alternative).filter(Boolean)),
@@ -285,18 +294,27 @@ export function DayPlan({
           )}
         </div>
       </ModalBody>
+      {week?.error && (
+        <p
+          role="alert"
+          className="px-4 text-body-2-medium text-text-error-primary"
+        >
+          {week.error}
+        </p>
+      )}
       <ModalFooter>
         <Button variant="secondary" disabled={saving} onClick={close}>
-          Cancel
+          {week ? "Back to week" : "Cancel"}
         </Button>
         <Button
           leadingIcon={RiCheckboxMultipleLine}
           disabled={saving || n === 0 || n > 200}
           onClick={async () => {
             wait(true);
-            if (await run({ op: "approveDay", date, choices, excludedRooms }))
+            if (await run({ op: "approveDay", date, choices, excludedRooms })) {
+              week?.approved(excludedRooms);
               close();
-            else wait(false);
+            } else wait(false);
           }}
         >
           {saving

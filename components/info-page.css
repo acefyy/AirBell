@@ -59,3 +59,15 @@
   border-top: 1px solid #dae6f3;
   justify-content: flex-start;
 }
+
+.infoPage:lang(ur) :is(h1, h2, h3, summary, button) {
+  letter-spacing: normal;
+  line-height: 1.6;
+}
+.infoPage:lang(ur) h1 {
+  font-size: clamp(32px, 5vw, 48px);
+  padding-inline: 0.1em;
+}
+.infoPage:lang(ur) .infoBack svg {
+  transform: scaleX(-1);
+}
