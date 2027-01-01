@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { ProgressTrack } from "@/components/base/progress/progress";
 import { compareSeason, type ReplayDay } from "@/lib/replay";
 import { day } from "@/lib/model";
+import { downloadCsv } from "@/lib/download";
 import { Button } from "./ui";
 
 const number = new Intl.NumberFormat("en-US");
@@ -56,13 +57,7 @@ export function SeasonComparison({
         ].join(","),
       ),
     ].join("\r\n");
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(
-      new Blob([csv], { type: "text/csv;charset=utf-8" }),
-    );
-    link.download = "AirBell-Lahore-" + (month || "2024") + ".csv";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    downloadCsv("AirBell-Lahore-" + (month || "2024") + ".csv", csv);
   }
 
   return (

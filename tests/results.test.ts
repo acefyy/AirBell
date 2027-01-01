@@ -4,7 +4,7 @@ import { preventionRecord } from "../lib/model";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { replay, seasonReplay, compareSeason } from "../lib/replay";
-import { periodResults, recordOutcome } from "../lib/results";
+import { impactCsv, periodResults, recordOutcome } from "../lib/results";
 import { previewDay, approveDay } from "../lib/day-plan";
 import { seed, on } from "../lib/model";
 import { example } from "../lib/forecast";
@@ -113,6 +113,21 @@ test("period results use saved snapshots and distinguish completion, cancellatio
   assert.throws(() => recordOutcome(w, input));
   assert.equal(read().approved, 2);
   assert.equal(periodResults(w, f, date, "month").rows.length, 4);
+});
+
+test("impact CSV separates unknown days from zero and exports only aggregates", () => {
+  const w = seed();
+  const f = example(w.school);
+  approveDay(w, f, date, previewDay(w, f, date).choices);
+  recordOutcome(w, {
+    id: w.history[0].id,
+    status: "changed",
+    indoorChecked: false,
+  });
+  const result = periodResults(w, { ...f, hours: [] }, date, "week");
+  const [, monday, tuesday] = impactCsv(result).split("\r\n");
+  assert.equal(monday, "2026-12-28,4,true,95,0,3,0,1,0,2,,,Approval");
+  assert.equal(tuesday, "2026-12-29,4,false,,,0,0,0,0,0,,,Example");
 });
 
 test("lesson scores separate fresh questions from original claims", () => {

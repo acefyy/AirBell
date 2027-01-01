@@ -1,6 +1,14 @@
 # AirBell
 
-AirBell helps schools decide when to hold outdoor activities. It checks the timetable against hourly air quality forecasts, then looks for an available indoor space or a time with a lower forecast. Staff decide which changes go on the timetable.
+**Can we keep recess on a smog day?** AirBell helps schools in Punjab plan around outdoor air pollution. A school coordinator can move activities to hours with lower forecast pollution or to a suitable room, while keeping recess and PE on the timetable. Staff approve each change.
+
+**Environmental Development** · [Check the 65-day results](docs/lahore-replay.csv) · [Run the demo](#run-the-demo) · [Review the pilot plan](docs/pilot.md#two-week-school-trial)
+
+**What changes for students?** In the fictional Monday demo, the school can keep all 20 minutes of recess and 45 minutes of PE outside by moving both below its forecast review threshold. Even if the hall is unavailable, those 65 minutes can move. The 30-minute assembly still needs a decision. [UNICEF Pakistan](https://www.unicef.org/pakistan/press-releases/over-11-million-children-under-5-peril-they-breathe-toxic-air-punjab-pakistan-unicef) explains why children's developing lungs are particularly vulnerable to polluted air. The intended benefit is fewer outdoor sessions during high pollution while preserving physical activity. Exposure and health effects have yet to be measured.
+
+**What does the timetable add?** [AirNow's flag program](https://www.airnow.gov/air-quality-flag-program/) helps schools recognize pollution levels and adjust activity. AirBell handles a scheduling problem that follows. When PE and recess both need the same teacher at noon, approving PE moves recess to 2 pm. Deselect PE and recess gets noon again. [See how the planner reserves each slot](lib/day-plan.ts).
+
+**How would it reach a school?** We would approach one Punjab principal through a local school network and invite the timetable coordinator to a two-week shadow trial. The coordinator can import the existing timetable, print a staff brief and show families a draft in their preferred language. Families need no account. Our first development priority would be the room or staffing constraint that most often prevents a proposed change. No school partnership or completed pilot is claimed.
 
 ![AirBell showing the outdoor schedule and three suggested changes at a fictional school](docs/overview.png)
 
@@ -8,7 +16,9 @@ AirBell helps schools decide when to hold outdoor activities. It checks the time
 
 In November 2024, smog-related school closures disrupted learning for almost 16 million children in Punjab, according to [UNICEF Pakistan](https://www.unicef.org/pakistan/press-releases/over-11-million-children-under-5-peril-they-breathe-toxic-air-punjab-pakistan-unicef). On days when schools can open, staff still need to decide what to do with each outdoor session.
 
-In our Lahore simulation, changing start times alone removed **20 of 9,845 flagged outdoor minutes** across 65 weekdays. The school’s biggest decision was whether it could use a suitable indoor space. The replay lets you challenge that assumption.
+In our Lahore simulation, changing start times alone removed **20 of 9,845 flagged outdoor minutes** across 65 weekdays. With a suitable hall and gym, including permission to use the hall for PE, the same timetable dropped to **4,095 flagged minutes**, a reduction of **5,750 minutes (58.4%)**. Both comparisons keep November changes paused.
+
+A flagged minute is one scheduled minute of an outdoor activity at or above the example school's review level of 101 US AQI. Two simultaneous activities count separately. The result depends on room access. With standard rooms alone, 63 of 64 initially flagged days still had some flagged time.
 
 | Timetable | Flagged outdoor minutes with November changes paused | Without the simulated pause |
 | --- | ---: | ---: |
@@ -27,9 +37,9 @@ The [comparison code](lib/replay.ts) runs the same [day planner](lib/day-plan.ts
 
 [Environmental Development pitch and demo sequence](docs/pitch.md) · [Methods and archive](#lahore-replay-and-implementation-checks) · [Development credits](docs/guide.md#project-notes)
 
-## What to try first
+## Explore the main workflow and supporting tools
 
-| Track | Try it locally | What to check |
+| Workflow | Try it locally | What to check |
 | --- | --- | --- |
 | Environmental Development | [Lahore historical replay](http://localhost:3000/replay) or [Standard demo](http://localhost:3000/planner?demo) → Impact | Compare 20 September, 10 October and 15 November 2024. Toggle room availability and a simulated local restriction. |
 | Health Education & Misinformation | [AirBell Learn](http://localhost:3000/learn) | Pick Students, Families or Staff. Answer three claims, review the sources and try three new questions. |

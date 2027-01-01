@@ -335,9 +335,15 @@ export async function POST(r: Request) {
               throw Error(
                 "Check the teacher account ID and email verification",
               );
-            await tx
+            const [added] = await tx
               .insert(members)
-              .values({ userId: person.id, school, role: "teacher" });
+              .values({ userId: person.id, school, role: "teacher" })
+              .onConflictDoNothing({ target: members.userId })
+              .returning();
+            if (!added)
+              throw Error(
+                "This account already belongs to a school. Check the account ID or ask the teacher to contact their school administrator.",
+              );
           } else
             await tx
               .delete(members)

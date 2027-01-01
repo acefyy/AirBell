@@ -29,6 +29,8 @@ If time allows, test the [Lahore replay](http://localhost:3000/replay) and ask w
 
 Begin with a staff-only shadow trial alongside the school's existing process. The school retains authority over activity decisions, local advisories, room suitability and response procedures. Record only school-level aggregates approved by the school. Avoid counts where a small group could make someone identifiable.
 
+In **Impact**, choose **Weekly** or **Monthly**, then **Download impact CSV**. Each row covers a day with scheduled outdoor activities. Blank flagged minutes mean incomplete coverage. A zero means the forecast covered both schedules and no minutes met the review threshold for that schedule. Fill in staff review minutes and the main barrier in the spreadsheet. The export includes a forecast source column to distinguish saved approvals from current forecasts and examples.
+
 | Date | Outdoor sessions | Fully covered | Original flagged min | Planned flagged min | Approved | Ran as planned | Changed | Cancelled | Unconfirmed | Staff review min | Barrier |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | | | | | | | | | | | | |

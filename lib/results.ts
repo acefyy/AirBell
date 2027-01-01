@@ -70,6 +70,7 @@ export function periodResults(
     }).length;
     rows.push({
       date: d,
+      sessions: pairs.length,
       source: saved ? "Approval" : f.demo ? "Example" : "Forecast",
       changes,
       retained,
@@ -79,15 +80,10 @@ export function periodResults(
   }
   const covered = rows.filter((r) => r.breakdown);
   const all = rows.flatMap((r) => r.changes);
-  const completed = all.filter((h) => h.outcome?.status === "completed").length;
   return {
     rows,
     covered: covered.length,
-    approved: all.length,
-    completed,
-    cancelled: all.filter((h) => h.outcome?.status === "cancelled").length,
-    changed: all.filter((h) => h.outcome?.status === "changed").length,
-    pending: all.filter((h) => !h.outcome).length,
+    ...outcomes(all),
     before: covered.reduce((n, r) => n + r.totals[0], 0),
     after: covered.reduce((n, r) => n + r.totals[1], 0),
     unresolved: rows.reduce((n, r) => n + r.unresolved, 0),
@@ -98,4 +94,38 @@ export function periodResults(
         ? covered.reduce((n, r) => n + r.breakdown!.participantMinutes!, 0)
         : null,
   };
+}
+
+function outcomes(changes: Decision[]) {
+  return {
+    approved: changes.length,
+    completed: changes.filter((h) => h.outcome?.status === "completed").length,
+    cancelled: changes.filter((h) => h.outcome?.status === "cancelled").length,
+    changed: changes.filter((h) => h.outcome?.status === "changed").length,
+    pending: changes.filter((h) => !h.outcome).length,
+  };
+}
+
+export function impactCsv(result: ReturnType<typeof periodResults>) {
+  return [
+    "date,original_outdoor_sessions,fully_covered,original_flagged_min,planned_flagged_min,approved,ran_as_planned,changed,cancelled,unconfirmed,staff_review_min,barrier,forecast_source",
+    ...result.rows.map((row) => {
+      const counts = outcomes(row.changes);
+      return [
+        row.date,
+        row.sessions,
+        !!row.breakdown,
+        row.breakdown ? row.totals[0] : "",
+        row.breakdown ? row.totals[1] : "",
+        counts.approved,
+        counts.completed,
+        counts.changed,
+        counts.cancelled,
+        counts.pending,
+        "",
+        "",
+        row.source,
+      ].join(",");
+    }),
+  ].join("\r\n");
 }

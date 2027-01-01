@@ -39,6 +39,8 @@ try {
   const downloading = p.waitForEvent("download");
   await click("Download daily CSV");
   const csv = await readFile(await (await downloading).path(), "utf8");
+  const published = await readFile(new URL("../docs/lahore-replay.csv", import.meta.url), "utf8");
+  assert.deepEqual(csv.trim().split(/\r?\n/), published.trim().split(/\r?\n/));
   const rows = csv.trim().split(/\r?\n/).slice(1);
   assert.equal(rows.length, 65);
   assert.equal(rows.reduce((sum, row) => sum + Number(row.split(",")[6]), 0), 4095);
@@ -167,6 +169,13 @@ try {
     .last()
     .click();
   await see("1 / 3 approved");
+  const exporting = p.waitForEvent("download");
+  await click("Download impact CSV");
+  const report = await exporting;
+  assert.equal(report.suggestedFilename(), "AirBell-demo-impact-month-2026-12-01.csv");
+  const daily = (await readFile(await report.path(), "utf8")).split(/\r?\n/);
+  assert.equal(daily.length, 5);
+  assert.match(daily[1], /^2026-12-28,4,true,95,0,3,1,0,0,2,,,Approval$/);
   await p.reload();
   await see("Updated schedule");
   await click("View impact");

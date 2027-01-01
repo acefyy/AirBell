@@ -113,8 +113,13 @@ await post(
   undefined,
   false,
 );
-await post(second, { op: "invite", id, version: 0 }, undefined, false);
-assert.equal((await post(second, read)).teachers.length, 0);
+const conflict = await post(second, { op: "invite", id, version: 0 }, undefined, false);
+assert.match(conflict.error, /already belongs to a school/);
+assert.ok(!conflict.error.includes("School A"));
+const unchanged = await post(second, read);
+assert.equal(unchanged.teachers.length, 0);
+assert.equal(unchanged.version, 0);
+assert.equal((await post(teacher, read)).w.school.name, "School A");
 await post(admin, { op: "revoke", version: 1, id });
 assert.equal((await post(teacher, read)).w, undefined);
 await post(admin, {}, "/api/auth/sign-out");

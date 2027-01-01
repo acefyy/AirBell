@@ -1,6 +1,8 @@
 "use client";
 import { useState, useMemo } from "react";
-import { periodResults } from "@/lib/results";
+import { impactCsv, periodResults } from "@/lib/results";
+import { downloadCsv } from "@/lib/download";
+import { RiDownload2Line } from "@remixicon/react";
 import { day, type Workspace, type Forecast, type Decision } from "@/lib/model";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Button } from "./ui";
@@ -165,10 +167,24 @@ export function Results({
                 </div>
               ))}
             </dl>
-            <p>
-              {r.pending} unconfirmed · {r.changed} ran differently ·{" "}
-              {r.cancelled} cancelled
-            </p>
+            <div className="row spread wrap">
+              <p>
+                {r.pending} unconfirmed · {r.changed} ran differently ·{" "}
+                {r.cancelled} cancelled
+              </p>
+              <Button
+                size="small"
+                leadingIcon={RiDownload2Line}
+                onClick={() =>
+                  downloadCsv(
+                    `AirBell-${w.demo ? "demo-" : ""}impact-${period}-${day(date).startOf(period).toISODate()}.csv`,
+                    impactCsv(r),
+                  )
+                }
+              >
+                Download impact CSV
+              </Button>
+            </div>
             <details>
               <summary className="cursor-pointer text-body-2-medium text-text-secondary">
                 Daily totals and calculation details
