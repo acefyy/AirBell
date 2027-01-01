@@ -17,6 +17,14 @@ Start in **Overview**. **Activities** shows the current times and proposed chang
 
 Choose **Forecast** to see hourly air quality and upcoming reviews. **Find time** shows available times for a new activity. After saving, check its new time in **Activities**. The **Timetable** includes indoor sessions as well.
 
+## Plan a school week
+
+Choose **Plan my week** in **Overview** or in the **Week** view of **Timetable**. The week starts on Monday and uses the school’s timezone. Use the arrows to browse weeks or **This week** to return. The demo opens on Monday 28 December 2026 with a fictional five-day forecast.
+
+The arrows beside the minutes compare your current timetable with all remaining proposals. Week totals include only days with full coverage of upcoming outdoor sessions. An uncovered session stays available for manual review. **Refresh forecast** updates live school data. A local restriction pauses suggestions.
+
+Open a date to check activities, exclude rooms and approve changes. Only that date changes. Returning without approving discards the draft. Room exclusions from an approval stay in the weekly preview until you close it. For lasting room blocks, use **Settings**. Select **Open day** to see a completed schedule, print the brief or prepare a separate notice. Use **Review** to undo individual changes.
+
 ## Planning rules
 
 - **Forecast coverage.** The server requests five days of hourly US AQI, PM₂.₅ and PM₁₀ from [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api), using [CAMS](https://atmosphere.copernicus.eu/) data. [Location search](https://open-meteo.com/en/docs/geocoding-api) uses Open-Meteo and GeoNames. Times display in the school timezone. The server caches forecasts for 15 minutes and rechecks at approval, reusing data up to one minute old. Open dashboards mark data unknown after an hour.
@@ -45,6 +53,20 @@ For weekly activities, select **Only** followed by the date to edit or cancel on
 Open **Prevention** to see flagged outdoor activities and missing forecast coverage for the selected day. Mark staff readiness checks and save the day’s school-wide observation. When someone reports breathing symptoms, the screen prompts staff to use their school’s health procedures and existing asthma action plans. Record follow-up when the school has responded. Seven-day history shows which days still need follow-up. Keep names, diagnoses and medical details in the school’s existing systems.
 
 AirBell supports asthma flare-up prevention and response to reported symptoms. AQI forecasts describe environmental conditions, and symptom reports can have many causes. See [CDC asthma guidance for schools](https://www.cdc.gov/school-health-conditions/chronic/asthma.html) and [AirNow school activity guidance](https://document.airnow.gov/air-quality-and-outdoor-guidance-for-schools.pdf).
+
+### Follow-up reminders and printing
+
+The oldest open report appears in notifications. Open **Prevention** to see all unresolved days through today, including days outside the four-week chart. A report stays open until someone records the school response. Choosing **Further action needed** keeps the reminder open even after staff respond. The assigned role receives no automatic message.
+
+Save the day's check before choosing **Print prevention summary**. The printout includes the selected day, the four weeks ending on that day and open tasks through today. Keep it with staff. A checked day with no reports counts in the weekly comparison. An unchecked day does not. Missing counts stay unknown. The rate uses only days with both counts and attendance. A person can be reported more than once.
+
+## Classroom lessons
+
+Open [Learn](http://localhost:3000/learn) in English or [Urdu](http://localhost:3000/learn?lang=ur). Choose Students, Families or Staff. For a group, select **Classroom**, enter the class size and ask everyone to vote on each claim. Record the number who chose True. After the explanations, count Yes votes on three new questions. Use the same group for both rounds.
+
+For ten students there are 30 possible correct answers per round. A change from 18 to 30 correct answers is a change from 60% to 100%, or 40 percentage points. Different questions can vary in difficulty. The comparison describes one session and cannot measure long-term learning.
+
+Open a claim and choose **Share card** or **Copy card link**. The link includes the card ID and language. Student answers and school records stay out of the link. Ask a fluent Urdu speaker to review the wording before using it in a school.
 
 ## Sharing
 
@@ -86,6 +108,14 @@ npm start
 
 For Vercel, use the Next.js preset and run migrations against the target database before deployment. Serve over HTTPS. On supported browsers, choose Install AirBell in the planner sidebar or use the browser’s installation menu. When disconnected, the app displays a reconnect screen. School pages and records are fetched from the server. The demo cookie lasts 24 hours, but demo records persist. Configure backups, data retention and access controls before using school data. Keep student records out of the planner.
 
+## School impact simulator
+
+Open **School simulator** on the replay page. The simulator repeats four outdoor sessions and two fixed classes across the selected weekdays in Lahore. Start times and shared staff follow the sample school. Change the number of people in each session, its duration, the school's hours and review level, room capacity, and permission to move activities. The opening and closing ranges keep the original timetable inside the school day.
+
+The two bars compare the original and proposed schedules using the same inputs. A smaller group can fit in a room that was previously unavailable. A change in group size can also affect participant-minutes even if the schedule stays the same. The simulator multiplies each session's reduction in flagged minutes by that session's group size, then adds the results. A person who attends two sessions can count in both.
+
+The month and November pause apply to both comparisons. Custom settings stay in the open page and leave the standard replay, daily inspector and live school records unchanged. The simulation CSV includes daily totals and inputs. Zero room capacity indicates an unavailable room. Incomplete days have blank result cells. These estimates do not measure air quality indoors, attendance or health outcomes.
+
 ## Testing
 
 ```sh
@@ -100,6 +130,9 @@ Start a disposable local server with email previews enabled. In a second termina
 ```sh
 npm run browser
 npm run browser:tracks
+node tests/education-browser.mjs
+node tests/simulator.mjs
+node tests/week-browser.mjs
 npm run accounts
 npm run accounts:browser
 ```

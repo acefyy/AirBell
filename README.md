@@ -1,91 +1,91 @@
 # AirBell
 
-**Can we keep recess on a smog day?** AirBell helps schools in Punjab plan around outdoor air pollution. A school coordinator can move activities to hours with lower forecast pollution or to a suitable room, while keeping recess and PE on the timetable. Staff approve each change.
+**Can we keep recess on a smog day?**
 
-**Environmental Development** · [Check the 65-day results](docs/lahore-replay.csv) · [Run the demo](#run-the-demo) · [Review the pilot plan](docs/pilot.md#two-week-school-trial)
+[Try the school demo](https://airbell.me/planner?demo) · [Explore Lahore's air quality](https://airbell.me/replay) · [Read the pilot plan](docs/pilot.md) · [Run locally](#run-locally)
 
-**What changes for students?** In the fictional Monday demo, the school can keep all 20 minutes of recess and 45 minutes of PE outside by moving both below its forecast review threshold. Even if the hall is unavailable, those 65 minutes can move. The 30-minute assembly still needs a decision. [UNICEF Pakistan](https://www.unicef.org/pakistan/press-releases/over-11-million-children-under-5-peril-they-breathe-toxic-air-punjab-pakistan-unicef) explains why children's developing lungs are particularly vulnerable to polluted air. The intended benefit is fewer outdoor sessions during high pollution while preserving physical activity. Exposure and health effects have yet to be measured.
+At Willow Grove, both PE and recess could move to noon. The same teacher covers both. Give PE the noon slot and AirBell finds room for recess at 2 pm. Take PE off the list and recess gets noon back.
 
-**What does the timetable add?** [AirNow's flag program](https://www.airnow.gov/air-quality-flag-program/) helps schools recognize pollution levels and adjust activity. AirBell handles a scheduling problem that follows. When PE and recess both need the same teacher at noon, approving PE moves recess to 2 pm. Deselect PE and recess gets noon again. [See how the planner reserves each slot](lib/day-plan.ts).
+That's the problem we built AirBell to solve for schools in Punjab. An air quality alert tells staff when to review outdoor activities. A timetable tells them what they can actually change. AirBell checks both, then leaves the decision with the school.
 
-**How would it reach a school?** We would approach one Punjab principal through a local school network and invite the timetable coordinator to a two-week shadow trial. The coordinator can import the existing timetable, print a staff brief and show families a draft in their preferred language. Families need no account. Our first development priority would be the room or staffing constraint that most often prevents a proposed change. No school partnership or completed pilot is claimed.
+[![Willow Grove School timetable with three outdoor activities up for review](docs/overview.png)](https://airbell.me/planner?demo)
 
-![AirBell showing the outdoor schedule and three suggested changes at a fictional school](docs/overview.png)
+## Try it in a minute
 
-## Environmental Development · Can schools just move recess later?
+Open the [fictional school](https://airbell.me/planner?demo). You can try the demo without an account.
 
-In November 2024, smog-related school closures disrupted learning for almost 16 million children in Punjab, according to [UNICEF Pakistan](https://www.unicef.org/pakistan/press-releases/over-11-million-children-under-5-peril-they-breathe-toxic-air-punjab-pakistan-unicef). On days when schools can open, staff still need to decide what to do with each outdoor session.
+1. Choose **Preview day plan**. Monday starts with **95 outdoor minutes** at or above the school's review level.
+2. Deselect Grade 6 PE. Watch recess move from 2 pm to noon.
+3. Select PE again and exclude the main hall. The school can still keep **65 minutes of outdoor play** at lower forecast levels. Assembly needs a separate decision.
 
-In our Lahore simulation, changing start times alone removed **20 of 9,845 flagged outdoor minutes** across 65 weekdays. With a suitable hall and gym, including permission to use the hall for PE, the same timetable dropped to **4,095 flagged minutes**, a reduction of **5,750 minutes (58.4%)**. Both comparisons keep November changes paused.
+| Monday activity | Original time | With the hall available |
+| --- | --- | --- |
+| Assembly | 7:30 to 8 am | Same time, indoors |
+| Grade 6 PE | 8:15 to 9 am | Noon to 12:45 pm |
+| Recess | 10:15 to 10:35 am | 2 to 2:20 pm |
 
-A flagged minute is one scheduled minute of an outdoor activity at or above the example school's review level of 101 US AQI. Two simultaneous activities count separately. The result depends on room access. With standard rooms alone, 63 of 64 initially flagged days still had some flagged time.
+After approval, staff can print the daily brief, download a calendar file and share a [family notice](https://airbell.me/notice/sample) in five languages. Families can read it without signing in.
 
-| Timetable | Flagged outdoor minutes with November changes paused | Without the simulated pause |
+## Would moving activities later work all season?
+
+In November 2024, smog-related closures disrupted learning for [almost 16 million children in Punjab](https://www.unicef.org/pakistan/press-releases/over-11-million-children-under-5-peril-they-breathe-toxic-air-punjab-pakistan-unicef). We wanted to know how much a school could change on days it could open.
+
+We ran one fictional timetable against **65 weekdays of hourly air quality estimates for Lahore**, from September through November 2024. Moving activities to different hours saved just **20 flagged minutes**. The biggest change came from letting PE use the hall.
+
+| School timetable | Flagged outdoor minutes | With November changes allowed |
 | --- | ---: | ---: |
 | Original | 9,845 | 9,845 |
 | Change times only | 9,825 | 9,825 |
-| Add hall for assembly and gym for football | 5,985 | 4,095 |
-| Also allow PE in the hall | 4,095 | 1,260 |
+| Open the hall for assembly and the gym for football | 5,985 | 4,095 |
+| Also allow PE in the hall | **4,095** | **1,260** |
 
-Each row uses the same fictional schedule, staff conflicts and hourly estimates. The pause freezes the original schedule for November as a stress test. It makes no assumptions about actual attendance. The totals describe scheduling opportunities, with no measured change in personal exposure or health.
+The middle column holds November's schedule fixed to test a restriction. The last column lets the planner suggest changes all season. Neither scenario reconstructs school attendance or closure dates.
 
-1. Open the [season comparison](http://localhost:3000/replay). Select **Nov** and toggle the simulated pause. Download the daily CSV to check the totals.
-2. Choose **Full season** and **Inspect 2 Sep with indoor PE**. Turn off **Main hall suitable for PE**. The 45-minute PE period returns to the flagged total. Recess still needs a decision in both cases.
-3. In the [school demo](http://localhost:3000/planner?demo), open **Preview day plan**. Exclude **Main hall** to simulate a failed room check. Approve the remaining changes and print the brief. The assembly stays under review.
+**What does 58.4% mean?** With November fixed, the final plan removes 5,750 of 9,845 flagged minutes. We count each outdoor activity minute at or above the example school's review level of 101 US AQI. Two classes outside at the same time count separately. These are timetable estimates. We have no measurements of student exposure or health outcomes.
 
-The [comparison code](lib/replay.ts) runs the same [day planner](lib/day-plan.ts) as the school workspace. Run `npm test` to reproduce the archive totals and check approval behavior.
+[Download the daily results](docs/lahore-replay.csv) · [Inspect the hourly inputs](lib/lahore.json) · [Read the comparison code](lib/replay.ts)
 
-[Environmental Development pitch and demo sequence](docs/pitch.md) · [Methods and archive](#lahore-replay-and-implementation-checks) · [Development credits](docs/guide.md#project-notes)
+### Try your own constraints
 
-## Explore the main workflow and supporting tools
+| Plan the school week | Test a smaller hall |
+| --- | --- |
+| [![Five days of suggested timetable changes](docs/school-week.png)](https://airbell.me/planner?demo) | [![School simulator with hall capacity, gym capacity and a comparison of outdoor minutes](docs/simulator.png)](https://airbell.me/replay) |
+| Choose **Plan my week**. Approve Tuesday's three changes and check Monday. It still needs review. Move ahead a week to see how forecast gaps appear. | Choose **School simulator**. Set hall capacity to 179. The 180 people at assembly no longer fit. PE can still use the room. |
 
-| Workflow | Try it locally | What to check |
-| --- | --- | --- |
-| Environmental Development | [Lahore historical replay](http://localhost:3000/replay) or [Standard demo](http://localhost:3000/planner?demo) → Impact | Compare 20 September, 10 October and 15 November 2024. Toggle room availability and a simulated local restriction. |
-| Health Education & Misinformation | [AirBell Learn](http://localhost:3000/learn) | Pick Students, Families or Staff. Answer three claims, review the sources and try three new questions. |
-| Disease Detection & Prevention | [Respiratory demo](http://localhost:3000/planner?demo=respiratory) → Open prevention workflow | Enter fictional attendance and reports, choose a responsible role and action, then check the four-week view. |
+## Two more things to try
 
-The [field review guide](docs/pilot.md) includes staff, family, translation and health review tasks. These are proposed evaluations. No school pilot or professional endorsement is claimed.
+### Who still needs a follow-up?
 
-## A Monday at Willow Grove
+In the [respiratory demo](https://airbell.me/planner?demo=respiratory), choose **Open prevention workflow**. Check staff readiness, record a school-wide observation and assign a role. Save a report without a response to see it in the reminders. Record the response and check what remains open.
 
-At this fictional school, the forecast puts **95 minutes of outdoor activities** at or above the school's review threshold of 101 US AQI. The first opening below the threshold is noon. PE and recess both fit there, but they need the same staff.
+The printable summary compares four weeks. A day with no check stays separate from a day with no reports. Reports can repeat, and changes in attendance can affect the numbers. Staff cannot use these counts to diagnose illness, identify an outbreak or establish a cause. Reminders appear inside AirBell. Staff contact the responsible person themselves.
 
-| Activity | Original schedule | Proposed change |
-| --- | --- | --- |
-| Morning assembly | 07:30–08:00 outside | Same time in the main hall |
-| Grade 6 PE | 08:15–09:00 | 12:00–12:45 outside |
-| Morning recess | 10:15–10:35 | 14:00–14:20 outside |
+### How do we explain a change to families?
 
-Open **Preview day plan** and deselect PE. Recess moves to noon because the slot is free again. With all three changes selected, **0 outdoor minutes** fall at or above the threshold. Every activity keeps its original duration.
+Try [AirBell Learn](https://airbell.me/learn) or [اردو](https://airbell.me/learn?lang=ur). One of the 15 claims is *“A clear sky proves the air is clean.”* Open the explanation, follow the source and share the card with a parent.
 
-Approvals change only that day. Staff can undo a decision, print the **Daily brief** or download a calendar file. Administrators can edit and publish a separate notice for families.
+In **Classroom**, a teacher enters a show-of-hands count for each question. The class answers three questions, reviews the evidence and tries three new situations. The comparison stays on the page. It shows how the group did in that session. No student names are needed.
 
-The landing page compares three scenarios using the same planning engine, with a preview of flagged and retained activity minutes. **No indoor rooms** leaves the assembly for staff review when there is nowhere to move it. **Respiratory prevention** compares two outdoor clubs at the same forecast hour with different school review thresholds. Open **Prevention** to check staff readiness, record a school-wide observation and track follow-up. Then approve a change and publish a family notice. Staff can add Spanish, French, Arabic or Urdu versions to the same link.
+## How it works
 
-## Three ways to check the demo
+| Part | Where to look |
+| --- | --- |
+| Forecast | [Forecast handling](lib/forecast.ts) uses [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) and [CAMS](https://atmosphere.copernicus.eu/) regional estimates. Conditions at the school can differ. Missing hours stay unknown. |
+| Scheduling | [Conflict checks](lib/engine.ts) and the [day planner](lib/day-plan.ts) reserve staff, rooms and time slots. The [week planner](lib/week-plan.ts) and [simulator](lib/simulation.ts) reuse the scheduling rules. |
+| Follow-up | [Prevention records](lib/prevention.ts) track unresolved checks. [Impact reports](lib/results.ts) separate approved changes from activities staff confirm took place. |
+| Education | [Lesson content and scoring](lib/lessons.ts) link each explanation to its source, including [AirNow](https://www.airnow.gov/aqi/aqi-basics/), [EPA](https://www.epa.gov/pm-pollution/particulate-matter-pm-basics) and [CDC](https://www.cdc.gov/school-health-conditions/chronic/asthma.html). |
 
-1. **Environmental Development** — In the standard day plan, 30 flagged minutes move indoors and 65 shift to a lower forecast. With fictional group sizes, that removes **7,550 scheduled participant-minutes** from flagged outdoor periods (30 × 180 + 45 × 30 + 20 × 40). Deselect PE to leave 45 minutes flagged and reduce the change to 6,200 participant-minutes. Open the daily brief after approval to print the result. The same person can attend multiple activities. Missing group sizes suppress the weighted estimate for affected changes. Forecast gaps suppress the full comparison.
-2. **Health Education & Misinformation** — Open the [sample family notice](http://localhost:3000/notice/sample) and expand **Why did the plan change?** Try the three true-or-false questions, check each explanation against its source and switch languages. Answers stay in the open page and reset on a language change. The score reflects current answers after retries.
-3. **Disease Detection & Prevention** — In the respiratory demo, open **Prevention**. Fictional staff observations show reports on two of four matched weekdays versus one of four the previous week. Save Monday's observation and record follow-up. Unchecked days never count as days without reports. The comparison counts days, cannot identify an outbreak and does not attribute symptoms to pollution.
+The replay uses [2,184 hourly estimates](https://air-quality-api.open-meteo.com/v1/air-quality?latitude=31.52&longitude=74.36&hourly=us_aqi,pm2_5,pm10&timeformat=unixtime&timezone=GMT&start_date=2024-09-01&end_date=2024-11-30) in Pakistan time. [Data license](https://creativecommons.org/licenses/by/4.0/). Local orders and school procedures take priority. Staff must check a room before using it.
 
-## Lahore replay and implementation checks
+## What we'd test at one school
 
-A [report hosted by UNICEF Pakistan](https://www.unicef.org/pakistan/media/7456/file/State-of-Children-Report%20Final%20%282%29.pdf.pdf#page=72) documents disruption to schooling during Punjab’s November 2024 smog. The replay applies a fictional school timetable to 65 weekdays drawn from [2,184 hourly values](lib/lahore.json) downloaded from [Open-Meteo](https://air-quality-api.open-meteo.com/v1/air-quality?latitude=31.52&longitude=74.36&hourly=us_aqi,pm2_5,pm10&timeformat=unixtime&timezone=GMT&start_date=2024-09-01&end_date=2024-11-30). It uses [CAMS global atmospheric modelling](https://atmosphere.copernicus.eu/) through Open-Meteo ([model resolution and attribution](https://open-meteo.com/en/docs/air-quality-api), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). School hours are displayed in Pakistan time. Neither campus measurements nor actual opening dates are available. The November restriction is an illustrative default. Replay is isolated from live approvals.
+We'd ask a principal in Punjab to let a timetable coordinator run AirBell alongside the school's usual process for two weeks. Each afternoon we'd compare what staff planned with what actually happened. Did recess run? Was the room available? How long did the review take? Could families explain why the time changed?
 
-In **Impact**, mark what ran after the activity ends. A completed indoor move requires staff confirmation of a room check. Weekly and monthly summaries show implementation separately from planned time changes. Days without full forecast coverage are excluded from comparisons, and days without an archived decision may fall outside the available forecast. The classroom field lets the planner distinguish classes with different staff and no shared resources.
+We haven't run that trial yet. The [pilot plan](docs/pilot.md) explains how we would check the translations, record missed changes and decide what to fix first.
 
-The longer lessons are in English. Family notices have a separate five-language practice quiz. Group practice stores totals in the open page only. The staff timeline counts reports, which may include repeat reports, and shows rates only for days with both counts and attendance. It cannot identify a cause.
+## Run locally
 
-## Evidence and a proposed school pilot
-
-[AirNow’s school guidance](https://www.airnow.gov/publications/activity-guides/air-quality-and-outdoor-activity-guidance-for-schools/) explains how schools can adjust outdoor activities. [CDC guidance](https://www.cdc.gov/school-health-conditions/chronic/asthma.html) describes school support for asthma management. [EPA guidance](https://www.epa.gov/indoor-air-quality-iaq/introduction-indoor-air-quality) explains indoor pollution sources. Schools set their own review policies. The fictional thresholds illustrate scheduling choices.
-
-For a two-week pilot, ask one school coordinator to compare each morning’s original and approved timetable, then log which changes actually ran and why others fell through. Track retained activity time, forecast gaps, staff review time and outstanding follow-ups. Invite families to explain the change in their preferred language and flag confusing translations. Review results with school staff before expanding. This pilot has not been run.
-
-## Run the demo
-
-The demo uses an embedded database and a fictional forecast. No account or API keys are needed. To run it with Node.js 26 and npm, use the following commands.
+Use Node.js 26 and npm. The demo includes an embedded database and a fictional forecast. No API keys are required.
 
 ```sh
 git clone https://github.com/acefyy/AirBell.git
@@ -94,12 +94,8 @@ npm ci
 npm run dev
 ```
 
-Open [AirBell](http://localhost:3000) and choose **Try demo**. Each visit starts a fresh copy of Willow Grove School.
+Open [localhost:3000](http://localhost:3000) and choose **Try demo**. For a quick check of the scheduling rules and the Lahore totals, run `npm test`.
 
-## How AirBell counts minutes
+[School setup and deployment](docs/guide.md) · [Browser tests](docs/guide.md#testing) · [Project credits](docs/guide.md#project-notes)
 
-AirBell counts the part of each outdoor activity that overlaps a forecast hour at or above the school's threshold. It compares both timetables against the same forecast. Missing data is marked unknown and requires review.
-
-Live forecasts come from [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) and [CAMS](https://atmosphere.copernicus.eu/). They cover an area, so conditions on campus can differ. The totals describe scheduled time. They cannot measure personal exposure or predict health outcomes. Local orders take priority.
-
-[School setup and deployment](docs/guide.md) · [Running tests](docs/guide.md#testing) · [Planning rules](docs/guide.md#planning-rules)
+Built for HackTheCure 2026. Our main track is **Environmental Development**. The staff workflow covers **Disease Detection & Prevention**, and the lessons cover **Health Education & Misinformation**.
