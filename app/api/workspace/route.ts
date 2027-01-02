@@ -33,6 +33,20 @@ import { authorize } from "@/lib/access";
 import { z } from "zod";
 const id = z.uuid();
 const command = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("copilot"),
+    input: z.union([
+      z.strictObject({
+        date: z.iso.date(),
+        question: z.string().trim().min(1).max(500),
+        previous: z.array(z.string().max(500)).max(3).optional(),
+      }),
+      z.strictObject({
+        date: z.iso.date(),
+        image: z.base64().min(16).max(3500000).startsWith("/9j/"),
+      }),
+    ]),
+  }),
   z.object({ op: z.literal("read"), refresh: z.boolean().optional() }),
   z.object({ op: z.literal("demo"), scenario: demoScenario.optional() }),
   z.object({ op: z.literal("exit") }),
@@ -168,6 +182,30 @@ export async function POST(r: Request) {
     if (!row || row.data.demo !== !!demo)
       return reply({ error: "School unavailable" }, 404);
     const w: Workspace = row.data;
+    const cloudCopilot =
+      !demo && !!session && !!process.env.GROQ_API_KEY?.trim();
+    if (c.op === "copilot") {
+      if (!cloudCopilot || !session)
+        return reply({ error: "Cloud Copilot is disabled." }, 403);
+      try {
+        const { allowCopilot, interpret } =
+          await import("@/lib/copilot-server");
+        if (!allowCopilot(session.user.id))
+          return reply(
+            { error: "Please wait a minute before using Groq again." },
+            429,
+          );
+        return reply(await interpret(c.input, w));
+      } catch {
+        return reply(
+          {
+            error:
+              "Groq couldn’t process this request. Try on-device mode or retry with a shorter question or smaller image.",
+          },
+          502,
+        );
+      }
+    }
     let version = row.version;
     const digestAvailable = !!member && !!process.env.CRON_SECRET && !demo;
     if (c.op === "digest") {
@@ -368,6 +406,7 @@ export async function POST(r: Request) {
         : [];
     return reply({
       w: role === "teacher" ? { ...w, notices: [] } : w,
+      cloudCopilot,
       version,
       role,
       teachers,

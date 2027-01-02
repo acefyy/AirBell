@@ -34,7 +34,11 @@ export function DayPlan({
   run,
   close,
   week,
+  initial,
+  error,
 }: {
+  initial?: import("@/lib/copilot").Proposal;
+  error?: string;
   w: Workspace;
   f: Forecast;
   date: string;
@@ -47,9 +51,9 @@ export function DayPlan({
     approved: (rooms: string[]) => void;
   };
 }) {
-  const [excluded, setExcluded] = useState(new Set<string>());
+  const [excluded, setExcluded] = useState(new Set<string>(initial?.excluded));
   const [excludedRooms, setExcludedRooms] = useState<string[]>(
-    week?.rooms ?? [],
+    week?.rooms ?? initial?.rooms ?? [],
   );
   const [saving, wait] = useState(false);
   const {
@@ -62,8 +66,16 @@ export function DayPlan({
     missingMinutes,
     breakdown,
   } = useMemo(
-    () => previewDay(w, f, date, excluded, excludedRooms, week?.startsAfter),
-    [w, f, date, excluded, excludedRooms, week?.startsAfter],
+    () =>
+      previewDay(
+        w,
+        f,
+        date,
+        excluded,
+        excludedRooms,
+        week?.startsAfter ?? initial?.startsAfter,
+      ),
+    [w, f, date, excluded, excludedRooms, week?.startsAfter, initial],
   );
   const rooms = [
     ...new Set(rows.map(({ a }) => a.alternative).filter(Boolean)),
@@ -294,12 +306,12 @@ export function DayPlan({
           )}
         </div>
       </ModalBody>
-      {week?.error && (
+      {(week?.error || error) && (
         <p
           role="alert"
           className="px-4 text-body-2-medium text-text-error-primary"
         >
-          {week.error}
+          {week?.error || error}
         </p>
       )}
       <ModalFooter>

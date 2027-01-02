@@ -26,6 +26,8 @@ Open the [fictional school](https://airbell.me/planner?demo). You can try the de
 
 After approval, staff can print the daily brief, download a calendar file and share a [family notice](https://airbell.me/notice/sample) in five languages. Families can read it without signing in.
 
+Open **Ask AirBell** at the bottom of the planner sidebar and ask “What if Main hall is closed?” or “Skip Grade 6 PE”. Choose **Scan my timetable** to read a photo or a PDF page and check the activities before importing. Both tools work on-device in the demo. See the [Copilot guide](docs/guide.md#airbell-copilot) for file formats, limitations and optional Groq integration.
+
 ## Would moving activities later work all season?
 
 In November 2024, smog-related closures disrupted learning for [almost 16 million children in Punjab](https://www.unicef.org/pakistan/press-releases/over-11-million-children-under-5-peril-they-breathe-toxic-air-punjab-pakistan-unicef). We wanted to know how much a school could change on days it could open.

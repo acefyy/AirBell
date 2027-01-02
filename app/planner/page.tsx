@@ -16,6 +16,8 @@ import {
 import { Results } from "@/components/Results";
 import { DailyBrief } from "@/components/DailyBrief";
 import { DayPlan } from "@/components/DayPlan";
+import { Copilot } from "@/components/Copilot";
+import type { Proposal } from "@/lib/copilot";
 import { WeekPlan } from "@/components/WeekPlan";
 import { followUps } from "@/lib/prevention";
 import { Prevention } from "@/components/Prevention";
@@ -49,6 +51,7 @@ import {
   type Forecast,
 } from "@/lib/model";
 type Data = {
+  cloudCopilot?: boolean;
   w?: Workspace;
   f: Forecast;
   role: string;
@@ -108,7 +111,8 @@ function Planner({
     [date, go] = useState(""),
     [page, show] = useState<Page>("Overview"),
     [item, edit] = useState<Activity>(),
-    [planning, planDay] = useState(false),
+    [planning, planDay] = useState<boolean | Proposal>(false),
+    [copilot, openCopilot] = useState(false),
     [weekly, planWeek] = useState(false),
     [upload, importing] = useState(false),
     [busy, wait] = useState(false),
@@ -471,6 +475,10 @@ function Planner({
         refresh={() => run({ op: "read", refresh: true })}
         add={() => addActivity(date)}
         upload={() => importing(true)}
+        copilot={() => {
+          fail("");
+          openCopilot(true);
+        }}
         edit={props.edit}
       >
         {!f.hours.length && (
@@ -658,8 +666,36 @@ function Planner({
           }}
         />
       )}
+      <Copilot
+        key={date + "-" + data.version + "-" + f.hours.length}
+        open={copilot}
+        {...{ w, f, date, error, busy }}
+        cloud={!!data.cloudCopilot}
+        close={() => {
+          fail("");
+          openCopilot(false);
+        }}
+        preview={(proposal) => {
+          fail("");
+          openCopilot(false);
+          go(proposal.date);
+          planDay(proposal);
+        }}
+        save={async (items) => {
+          if (await run({ op: "save", items })) {
+            openCopilot(false);
+            openDay(items[0].date);
+            setScheduleFilter("all");
+            navigate("Timetable");
+          }
+        }}
+      />
       {planning && (
-        <DayPlan {...{ w, f, date, run }} close={() => planDay(false)} />
+        <DayPlan
+          {...{ w, f, date, run, error }}
+          initial={typeof planning === "object" ? planning : undefined}
+          close={() => planDay(false)}
+        />
       )}
       {item && <Editor {...{ w, item, close, run }} />}
       {upload && <Importer {...{ w, date, close, run }} />}

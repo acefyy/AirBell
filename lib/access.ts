@@ -4,6 +4,7 @@ export function authorize(role: string, op: string) {
     (role === "teacher" &&
       [
         "read",
+        "copilot",
         "digest",
         "prevention",
         "outcome",

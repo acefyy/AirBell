@@ -11,6 +11,28 @@
 
 Teachers can edit schedules and review changes. Administrators also manage school settings, membership and public notices.
 
+## AirBell Copilot
+
+Choose **Ask AirBell** in the sidebar footer. On a phone, open **Menu** first. Send a question with Enter. Shift+Enter starts a new line. Use **Adjust rooms** to try other exclusions, or attach a timetable with the paperclip. The conversation stays in memory while you work on the same day and schedule. **New chat** clears it. The demo runs on-device.
+
+The chat handles one day at a time. On-device mode matches English keywords and the names in your timetable. Try “What needs review?”, “What if Main hall is closed tomorrow?” or “Skip Grade 6 PE”. Skip leaves the activity unchanged and reserves its existing time. Check the date, exclusions and activities in the answer. **Review day plan** opens the proposal for staff approval. AirBell calculates the changes with the same forecast and scheduling rules in both modes.
+
+**Scan my timetable** accepts JPG, PNG and PDF files up to 8 MB. Choose one page and scan up to 60 activities. On-device scanning uses Tesseract for printed English. Use one activity per line, with a time range and optional columns separated by vertical bars. For example, paste this line to try it.
+
+```text
+12:00–12:30 Garden club | Grade 5 | School team | Garden
+```
+
+Use 24-hour times. Add an ISO date on each line or check the selected date. On-device scanning can miss lines and cannot reliably interpret weekly grids. Use **Back to scan** to correct the recognized text, or **Edit activity** to check fields and fix conflicts. Check for missing activities, especially when scanning an image. Confirm the review before importing. Use class names and staff roles. Keep student and medical details out of questions and scans.
+
+### Groq setup for school accounts
+
+Add `GROQ_API_KEY` as a server environment variable in the Vercel project and redeploy. For local development, put it in `.env.local` and restart the server. Leave it unset for on-device mode. The server limits each verified school member to six Groq requests per minute per running instance. Requests can incur charges. Configure spending limits on your Groq project.
+
+With a key configured, signed-in school members start in **Groq AI** mode. Select the mode in the composer to switch to **On device**. For chat, Groq receives the question, up to three previous Groq questions and dates. It returns a conversational reply and structured constraints. The browser calculates schedule results. For scans, review the selected page before sending the page image and date to Groq. Pasted text always uses the local parser. AirBell does not automatically send workspace records with the question, persist scans or messages in the school database, or let the model approve changes.
+
+The npm dev and build scripts copy PDF.js and Tesseract browser assets from installed packages into `public/scanner`. Run `node tests/copilot-browser.mjs` against a running local server to check both tools. Set `TEST_URL` when using another port.
+
 ## Review the school day
 
 Start in **Overview**. **Activities** shows the current times and proposed changes. Select a row to edit the activity. Choose **Preview day plan** to approve changes together, or **Review individually** to decide one at a time. Open **Why this change?** for the reason behind a suggestion.

@@ -81,6 +81,7 @@ type FrameProps = {
   refresh: () => void;
   add: () => void;
   upload: () => void;
+  copilot: () => void;
   edit: (a: Activity) => void;
   filter: ReactNode;
   children: ReactNode;
@@ -103,6 +104,7 @@ export function PlannerFrame({
   refresh,
   add,
   upload,
+  copilot,
   edit,
   filter,
   children,
@@ -149,6 +151,11 @@ export function PlannerFrame({
     role,
     account: account || w.school.name,
     demo: w.demo,
+    ask: () => {
+      toggle(false);
+      copilot();
+    },
+    busy,
     exit,
     activateSearch: () => {
       toggle(false);

@@ -37,14 +37,28 @@ export default function Page() {
         </p>
       </section>
       <section>
+        <h2>Ask AirBell</h2>
+        <p>
+          On-device mode reads timetable pages and interprets questions in your
+          browser. When configured, Groq AI is the default for signed-in school
+          members. You can switch to on-device mode before sending. Groq
+          receives your question, up to three previous Groq questions and dates,
+          or the selected page image and date when you send a scan. Remove
+          student names, health details and other sensitive information first.
+          AirBell saves only the activities you import and the changes you
+          approve in the workspace. Pasted timetable text is processed on your
+          device.
+        </p>
+      </section>
+      <section>
         <h2>Service providers and cookies</h2>
         <p>
-          The hosted app uses Vercel and PostgreSQL. We use Vercel Web
-          Analytics to count visitors and page views. School coordinates and
-          location searches are sent to Open-Meteo for forecasts and geocoding.
-          Resend handles account emails and optional staff digests. Sign-in and
-          demo cookies maintain sessions. The demo cookie lasts 24 hours, and
-          demo workspace records may remain after it expires.
+          The hosted app uses Vercel and PostgreSQL. We use Vercel Web Analytics
+          to count visitors and page views. School coordinates and location
+          searches are sent to Open-Meteo for forecasts and geocoding. Resend
+          handles account emails and optional staff digests. Sign-in and demo
+          cookies maintain sessions. The demo cookie lasts 24 hours, and demo
+          workspace records may remain after it expires.
         </p>
       </section>
       <section>

@@ -20,6 +20,8 @@ import {
   useScrollFade,
   ScrollFade,
 } from "@/components/foundations/scroll-fade/scroll-fade";
+import { Button } from "@/components/base/buttons/button";
+import { RiSparkling2Line } from "@remixicon/react";
 import { Kbd } from "@/components/base/kbd/kbd";
 import { Avatar } from "@/components/base/avatar/avatar";
 import { IconButton } from "@/components/base/buttons/icon-button";
@@ -184,6 +186,8 @@ type Props = {
   onClose?: () => void;
   selected: string;
   items: SchoolLink[];
+  ask: () => void;
+  busy: boolean;
   activateSearch: () => void;
   school: string;
   role: string;
@@ -196,6 +200,8 @@ export function DashboardSidebar({
   onClose,
   selected,
   items,
+  ask,
+  busy,
   activateSearch,
   school,
   role,
@@ -364,6 +370,21 @@ export function DashboardSidebar({
           progress={fade.progress}
           surfaceClassName="from-background-secondary-default"
         />
+      </div>
+      <div className="border-t border-separator-border px-1.5 pt-3 pb-1.5">
+        <Button
+          variant="secondary"
+          leadingIcon={RiSparkling2Line}
+          iconOnly={collapsed}
+          aria-label="Ask AirBell"
+          title="Ask AirBell"
+          aria-haspopup="dialog"
+          disabled={busy}
+          className="w-full [&_svg]:text-accent-600"
+          onClick={ask}
+        >
+          {collapsed ? null : "Ask AirBell"}
+        </Button>
       </div>
       {!demo && (
         <div className="p-1.5 border-t border-separator-border flex items-center gap-2 pt-3">
