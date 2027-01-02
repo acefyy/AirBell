@@ -4,6 +4,8 @@ import { seed, today } from "../lib/model";
 import { example } from "../lib/forecast";
 import {
   answerPlan,
+  respond,
+  conversationHistory,
   type Intent,
   draftRow,
   type ScanRow,
@@ -119,7 +121,14 @@ test("Groq receives only requested content and invalid replies are rejected", as
   const query = {
     date,
     question: "What needs review?",
-    previous: ["Show the timetable"],
+    previous: [
+      {
+        question: "Show the timetable",
+        reply: "",
+        date,
+        result: "schedule" as const,
+      },
+    ],
   };
   assert.deepEqual(await interpret(query, w, send), {
     intent,
@@ -140,4 +149,76 @@ test("Groq receives only requested content and invalid replies are rejected", as
     /Willow Grove|School team|Morning assembly/,
   );
   await assert.rejects(interpret(query, w, send));
+});
+test("A weekend request offers the next populated day and follows that offer", () => {
+  const sunday: Intent = { ...intent, kind: "schedule", date: "2027-01-03" };
+  const start = respond(
+    "Show tomorrow’s timetable",
+    sunday,
+    "Here it is.",
+    undefined,
+    w,
+    f,
+  );
+  assert.equal(start.answer, undefined);
+  assert.equal(start.offer?.date, "2027-01-04");
+  assert.match(start.reply, /Sunday/);
+  const saturday: Intent = { ...sunday, date: "2027-01-02" };
+  const clarification = respond(
+    "scheduie",
+    saturday,
+    "Would you like Saturday?",
+    start,
+    w,
+    f,
+  );
+  assert.equal(clarification.answer, undefined);
+  assert.match(clarification.reply, /Monday/);
+  const yes = respond("yes", sunday, "Here’s Sunday.", clarification, w, f);
+  assert.equal(yes.answer?.date, "2027-01-04");
+  assert.equal(yes.answer?.lines.length, 6);
+  assert.equal(yes.reply, "");
+  const where = respond("where", sunday, "Which day?", yes, w, f);
+  assert.deepEqual(
+    where.locations?.find((group) => group.place === "Room 2")?.names,
+    ["Science lab", "Art workshop"],
+  );
+  assert.equal(
+    where.locations?.find((group) => group.place === "Outdoors")?.names.length,
+    4,
+  );
+  assert.equal(where.reply, "");
+  assert.equal(where.answer, undefined);
+  const history = conversationHistory([start, clarification, yes, where]);
+  assert.equal(history.length, 3);
+  assert.equal(history[0].offeredDate, "2027-01-04");
+  assert.doesNotMatch(JSON.stringify(history), /Room 2|Science lab/);
+});
+test("A clarification never also displays a schedule and confirms the offered day", () => {
+  const check = respond(
+    "schedule",
+    { ...intent, kind: "schedule" },
+    "Do you mean Monday?",
+    undefined,
+    w,
+    f,
+  );
+  assert.equal(check.answer, undefined);
+  assert.equal(
+    respond("yes", { ...intent, date: "2026-12-29" }, "", check, w, f).answer
+      ?.date,
+    date,
+  );
+  assert.equal(respond("no", intent, "", check, w, f).answer, undefined);
+  const empty = respond(
+    "Show the schedule",
+    intent,
+    "",
+    undefined,
+    { ...w, items: [] },
+    f,
+  );
+  assert.equal(empty.answer, undefined);
+  assert.equal(empty.offer, undefined);
+  assert.match(empty.reply, /attach a timetable/);
 });

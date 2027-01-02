@@ -21,6 +21,32 @@ try {
   const image = await p.locator("div").screenshot();
   const pdf = await p.pdf({ width: "1000px", height: "240px" });
   await p.goto(url + "/planner?demo", { timeout: 90000 });
+  const sidebar = p.locator("aside").first();
+  const footer = sidebar.getByRole("navigation", { name: "Workspace" });
+  await footer.waitFor();
+  assert.deepEqual(await footer.locator("button").allTextContents(), [
+    "Ask AirBell",
+    "Settings",
+  ]);
+  assert.doesNotMatch(
+    await sidebar.innerText(),
+    /Install AirBell|Willow Grove School/,
+  );
+  await p.evaluate(() => {
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    Object.assign(event, {
+      prompt: async () => {
+        window.didInstall = true;
+      },
+      userChoice: Promise.resolve({ outcome: "accepted" }),
+    });
+    window.dispatchEvent(event);
+  });
+  await click("Settings");
+  await click("App installation");
+  await click("Install AirBell");
+  assert.ok(await p.evaluate(() => window.didInstall));
+  await click("Close settings");
   await click("Ask AirBell");
   await p.route("**/api/workspace", async (route) => {
     const { op, input } = route.request().postDataJSON();
@@ -66,6 +92,78 @@ try {
   await p.waitForTimeout(350);
   await snap("chat");
   const message = p.getByRole("textbox", { name: "Message AirBell" });
+  const history = [];
+  const weekend = async (route) => {
+    const { input } = route.request().postDataJSON();
+    history.push(input);
+    return route.fulfill({
+      json: {
+        intent: {
+          kind: "schedule",
+          date: input.question === "scheduie" ? "2027-01-02" : "2027-01-03",
+          hold: "",
+          focus: "",
+          unavailable: [],
+        },
+        reply:
+          input.question === "scheduie"
+            ? "Would you like Saturday?"
+            : "Here’s Sunday’s timetable.",
+      },
+    });
+  };
+  await p.route("**/api/workspace", weekend);
+  for (const [prompt, response] of [
+    ["Show tomorrow’s timetable", "Sunday, 3 Jan 2027"],
+    ["scheduie", "Show it?"],
+    ["yes", "Monday, 4 Jan 2027"],
+    ["where", "Science lab and Art workshop"],
+  ]) {
+    await message.fill(prompt);
+    await message.press("Enter");
+    await see(response);
+    if (prompt === "yes") {
+      await p
+        .getByRole("log")
+        .getByText("07:30–08:00", { exact: true })
+        .waitFor();
+      await snap("schedule");
+    }
+  }
+  assert.equal(history[2].previous.at(-1).offeredDate, "2027-01-04");
+  assert.doesNotMatch(
+    await p.getByRole("log").innerText(),
+    /Nothing scheduled|Here’s Sunday/,
+  );
+  await snap("followup");
+  await click("New chat");
+  await p.unroute("**/api/workspace", weekend);
+  const formatted = async (route) =>
+    route.fulfill({
+      json: {
+        intent: {
+          kind: "help",
+          date: "",
+          focus: "",
+          hold: "",
+          unavailable: [],
+        },
+        reply:
+          "### Review your plan\n\n1. Open **Timetable**.\n2. Select a day.\n\n![external](https://example.org/pixel) <img src='/pixel'>",
+      },
+    });
+  await p.route("**/api/workspace", formatted);
+  await message.fill("How do I find my plan?");
+  await message.press("Enter");
+  const log = p.getByRole("log");
+  await log.getByRole("heading", { name: "Review your plan" }).waitFor();
+  assert.equal(await log.getByRole("listitem").count(), 2);
+  assert.equal(await log.locator("strong").innerText(), "Timetable");
+  assert.equal(await log.locator("img").count(), 0);
+  assert.doesNotMatch(await log.innerText(), /###|\*\*|pixel/);
+  await snap("formatted");
+  await click("New chat");
+  await p.unroute("**/api/workspace", formatted);
   await message.fill("Keep this draft");
   await click("Scan my timetable");
   const invalid = p.waitForEvent("filechooser");
@@ -188,13 +286,21 @@ try {
   await message.fill("Show proposed changes");
   await message.press("Enter");
   await see("Checking your plan");
-  await see("Here are the proposed changes.");
+  await see("3 proposed changes");
+  await snap("phone-plan");
   await message.fill("Why?");
   await click("Send message");
   await see("Mock provider error");
   await click("Retry");
   await click("Review day plan");
-  assert.deepEqual(questions[2].previous, ["Show proposed changes"]);
+  assert.deepEqual(questions[2].previous, [
+    {
+      question: "Show proposed changes",
+      reply: "",
+      date: "2026-12-28",
+      result: "plan",
+    },
+  ]);
   await snap("approval");
   await click("Approve 3 changes");
   await see("3 changes approved for this day");

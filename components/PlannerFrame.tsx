@@ -12,7 +12,6 @@ import {
   RiSettings3Line,
   RiArrowLeftSLine,
   RiArrowRightSLine,
-  RiRefreshLine,
   RiAddLine,
   RiUpload2Line,
   RiMenuLine,
@@ -78,7 +77,6 @@ type FrameProps = {
   openSettings: () => void;
   changeCalendarView: (view: CalendarView) => void;
   exit: () => void;
-  refresh: () => void;
   add: () => void;
   upload: () => void;
   copilot: () => void;
@@ -101,7 +99,6 @@ export function PlannerFrame({
   openSettings,
   changeCalendarView,
   exit,
-  refresh,
   add,
   upload,
   copilot,
@@ -133,21 +130,18 @@ export function PlannerFrame({
           </Chip>
         ) : null,
     }));
-  if (role === "admin") {
-    items.push({
-      label: "Settings",
-      icon: RiSettings3Line,
-      badge: null,
-      onClick: () => {
-        toggle(false);
-        openSettings();
-      },
-    });
-  }
+  items.push({
+    label: "Settings",
+    icon: RiSettings3Line,
+    badge: null,
+    onClick: () => {
+      toggle(false);
+      openSettings();
+    },
+  });
   const sidebar = {
     items,
     selected: page,
-    school: w.school.name,
     role,
     account: account || w.school.name,
     demo: w.demo,
@@ -347,14 +341,6 @@ export function PlannerFrame({
                   />
                 )}
               </div>
-              <IconButton
-                icon={RiRefreshLine}
-                variant="ghost"
-                aria-label="Refresh forecast and schedule"
-                title="Refresh forecast and schedule"
-                disabled={busy}
-                onClick={refresh}
-              />
             </div>
           </header>
           {!overview && (

@@ -36,7 +36,6 @@ import {
   ScheduleFilterControl,
   type ScheduleFilter,
 } from "@/components/Schedule";
-import { Credit } from "@/components/Forecast";
 import { Notices } from "@/components/Notices";
 import {
   today,
@@ -328,7 +327,7 @@ function Planner({
   const s = w.school;
   const canNotify = role === "admin";
   const visiblePage = !canNotify && page === "Notices" ? "Overview" : page;
-  const settingsOpen = canNotify && settings.open;
+  const settingsOpen = settings.open;
   function openSettings() {
     fail("");
     setSettings(({ session }) => ({ open: true, session: session + 1 }));
@@ -474,7 +473,6 @@ function Planner({
           />
         }
         account={data.email}
-        refresh={() => run({ op: "read", refresh: true })}
         add={() => addActivity(date)}
         upload={() => importing(true)}
         copilot={() => {
@@ -563,6 +561,9 @@ function Planner({
           <Overview
             key={data.version}
             {...props}
+            refresh={
+              busy ? undefined : () => run({ op: "read", refresh: true })
+            }
             addActivity={() => addActivity(date)}
             printBrief={() => {
               printBriefRef.current = true;
@@ -646,11 +647,11 @@ function Planner({
           </>
         )}
         {visiblePage === "Notices" && <Notices w={w} date={date} run={run} />}
-        <Credit f={f} s={s} />
       </PlannerFrame>
-      {canNotify && settings.session > 0 && (
+      {settings.session > 0 && (
         <Settings
           key={settings.session}
+          appOnly={!canNotify}
           w={w}
           teachers={teachers}
           run={run}

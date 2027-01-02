@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import dynamic from "next/dynamic";
 import {
   RiArrowDownSLine,
   RiArrowRightLine,
@@ -45,6 +46,10 @@ import { day, type Workspace, type Forecast, type Activity } from "@/lib/model";
 import { summary } from "@/lib/engine";
 import {
   answerPlan,
+  respond,
+  conversationHistory,
+  type HistoryEntry,
+  type ConversationTurn,
   roomsFor,
   draftRow,
   validateDraft,
@@ -70,9 +75,65 @@ type Props = {
 const note = "text-body-2-regular text-text-secondary";
 const warning = "text-body-2-medium text-text-error-primary";
 const stack = "flex min-w-0 flex-col gap-4";
+const Markdown = dynamic(() => import("react-markdown"), {
+  loading: () => (
+    <AgentThinking variant="stars" tone="accent" label="Preparing reply" />
+  ),
+});
+
+function ReplyText({ text }: { text: string }) {
+  if (!/[\n*_`#<>\[\]]/.test(text) && !/^\s*(?:[-+]|\d+[.)])\s/.test(text)) {
+    return (
+      <p dir="auto" className="text-body-regular text-text-primary">
+        {text}
+      </p>
+    );
+  }
+  return (
+    <div
+      dir="auto"
+      className="flex flex-col gap-2 text-body-regular text-text-primary [&_li+li]:mt-1 [&_ol]:list-decimal [&_ol]:ps-5 [&_strong]:text-body-semibold [&_ul]:list-disc [&_ul]:ps-5"
+    >
+      <Markdown
+        skipHtml
+        allowedElements={[
+          "p",
+          "strong",
+          "em",
+          "ul",
+          "ol",
+          "li",
+          "br",
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "h5",
+          "h6",
+        ]}
+        unwrapDisallowed
+        components={{
+          h1: ReplyHeading,
+          h2: ReplyHeading,
+          h3: ReplyHeading,
+          h4: ReplyHeading,
+          h5: ReplyHeading,
+          h6: ReplyHeading,
+        }}
+      >
+        {text}
+      </Markdown>
+    </div>
+  );
+}
+
+function ReplyHeading({ children }: { children?: React.ReactNode }) {
+  return <h3 className="text-body-semibold">{children}</h3>;
+}
+
 async function request(
   input:
-    | { date: string; question: string; previous?: string[] }
+    | { date: string; question: string; previous?: HistoryEntry[] }
     | { date: string; image: string }
     | { date: string; timetable: string },
   signal?: AbortSignal,
@@ -92,17 +153,10 @@ async function request(
 }
 
 type ToolProps = Props & { wait: (value: boolean) => void };
-type Turn = {
-  question: string;
-  reply: string;
-  intent?: Intent;
-  answer?: ReturnType<typeof answerPlan>;
-  error?: boolean;
-  adjustment?: boolean;
-};
+
 export function Copilot(props: Props & { open: boolean }) {
   const { w, f, date, open, close, preview } = props;
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<ConversationTurn[]>([]);
   const [menu, setMenu] = useState(false);
   const [attachment, attach] = useState<Attachment>();
   const [working, wait] = useState(false);
@@ -145,15 +199,12 @@ export function Copilot(props: Props & { open: boolean }) {
     abort.current = controller;
     setPending(question);
     wait(true);
-    const adjustment = !!explicit;
+    const adjustment = !!explicit && explicit.kind === "plan";
     try {
       let reply = "";
       let intent = explicit;
       if (!intent) {
-        const previous = turns
-          .filter((t) => !t.adjustment && !t.error)
-          .slice(-3)
-          .map((t) => t.question);
+        const previous = conversationHistory(turns);
         const result = await request(
           { question, date, previous },
           controller.signal,
@@ -166,24 +217,9 @@ export function Copilot(props: Props & { open: boolean }) {
         setMenu(true);
         return;
       }
-      if (intent.kind === "help" || intent.kind === "unsupported") {
-        const help =
-          "I can check a day’s timetable, show outdoor activities that need review or try a plan without a room. Which would you like?";
-        setTurns((old) => [
-          ...old,
-          {
-            question,
-            adjustment,
-            reply: intent.kind === "help" && reply ? reply : help,
-          },
-        ]);
-        return;
-      }
-      const answer = answerPlan(intent, w, f);
-      setTurns((old) => [
-        ...old,
-        { question, adjustment, reply, intent, answer },
-      ]);
+      const prior = turns.findLast((t) => !t.error);
+      const response = respond(question, intent, reply, prior, w, f);
+      setTurns((old) => [...old, { ...response, adjustment }]);
     } catch (e) {
       if (!controller.signal.aborted)
         setTurns((old) => [
@@ -220,19 +256,35 @@ export function Copilot(props: Props & { open: boolean }) {
           close();
         }
       }}
-      isDismissable={!busy && !attachment}
+      isDismissable={!busy && !attachment && !menu}
       isKeyboardDismissDisabled={props.busy}
     >
       <DrawerHeader
         className="border-b border-separator-border pb-3 sm:px-6"
         showCloseButton={!props.busy}
+        actions={
+          <Button
+            variant="ghost"
+            size="xs"
+            iconOnly
+            leadingIcon={RiChatNewLine}
+            disabled={busy}
+            title="New chat"
+            aria-label="New chat"
+            onClick={() => {
+              setTurns([]);
+              setAdjust(false);
+              setText("");
+              setMenu(false);
+              attach(undefined);
+              requestAnimationFrame(() => input.current?.focus());
+            }}
+          />
+        }
         title={
           <span className="flex items-center gap-2">
             <RiSparkling2Line className="size-5 text-accent-600" aria-hidden />
             Ask AirBell
-            <span className="ms-auto text-caption-1-regular text-text-tertiary">
-              {day(date).toFormat("ccc, d LLL")}
-            </span>
           </span>
         }
       />
@@ -278,161 +330,215 @@ export function Copilot(props: Props & { open: boolean }) {
               </div>
             </div>
           )}
-          {turns.map(({ question, answer, reply, error, intent }, i) => {
-            const active = i === turns.length - 1 && !pending && !attachment;
-            return (
-              <div
-                key={i}
-                ref={active ? last : null}
-                className="flex flex-col gap-3 wrap-anywhere"
-              >
-                <p className={bubble} dir="auto">
-                  {question}
-                </p>
-                <div className="flex items-center gap-2 text-body-medium">
-                  <RiSparkling2Line
-                    aria-hidden
-                    className="size-4 text-accent-600"
-                  />
-                  AirBell
-                </div>
-                {reply && (
-                  <p
-                    dir="auto"
-                    className={
-                      error ? warning : "text-body-regular whitespace-pre-wrap"
-                    }
-                  >
-                    {reply}
+          {turns.map(
+            (
+              { question, answer, reply, error, intent, offer, locations },
+              i,
+            ) => {
+              const active = i === turns.length - 1 && !pending && !attachment;
+              return (
+                <div
+                  key={i}
+                  ref={active ? last : null}
+                  className="flex flex-col gap-5 wrap-anywhere"
+                >
+                  <p className={bubble} dir="auto">
+                    {question}
                   </p>
-                )}
-                {error && active && (
-                  <div className="flex gap-2">
-                    <Button size="small" onClick={() => void ask(question)}>
-                      Retry
-                    </Button>
-                  </div>
-                )}
-                {!error && !answer && active && (
-                  <div className="flex flex-wrap gap-2">
-                    {examples.map((q) => (
-                      <Button key={q} size="small" onClick={() => void ask(q)}>
-                        {q}
-                      </Button>
-                    ))}
-                  </div>
-                )}
-                {answer && (
-                  <>
-                    <div className="flex flex-col gap-1">
-                      <p className={note}>
-                        {day(answer.date).toFormat("cccc, d LLL yyyy")}
-                        {f.demo ? " · Fictional forecast" : ""}
-                      </p>
-                      {!!answer.rooms.length && (
-                        <p className={note}>
-                          Excluded rooms · {answer.rooms.join(", ")}
-                        </p>
-                      )}
-                      {answer.hold && (
-                        <p className={note}>Left unchanged · {answer.hold}</p>
-                      )}
-                      <h3 className="text-headline-medium">{answer.title}</h3>
-                      {answer.impact && <p className={note}>{answer.impact}</p>}
-                    </div>
-                    {w.school.restriction && (
-                      <p className={warning}>
-                        Local restriction · {w.school.restriction}
-                      </p>
-                    )}
-                    {answer.lines.length > 0 && (
-                      <div className="divide-y divide-separator-border rounded-3xl border border-border-button-default px-4">
-                        {answer.lines.map((line) => (
-                          <PlanLine key={line.id} line={line} />
+                  <div className="flex items-start gap-2.5">
+                    <RiSparkling2Line
+                      aria-hidden
+                      className="size-5 shrink-0 text-accent-600"
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-3">
+                      <span className="sr-only">AirBell</span>
+                      {reply &&
+                        (error ? (
+                          <p dir="auto" className={warning}>
+                            {reply}
+                          </p>
+                        ) : (
+                          <ReplyText text={reply} />
                         ))}
-                      </div>
-                    )}
-                    {active &&
-                      intent &&
-                      answer.proposal &&
-                      (adjust ? (
-                        <fieldset
-                          ref={roomQuestion}
-                          className="flex min-w-0 flex-col gap-3 rounded-3xl border border-border-button-default p-4"
-                        >
-                          <legend className="px-1 text-body-medium">
-                            Which rooms are unavailable?
-                          </legend>
-                          <div className="flex flex-wrap gap-x-5 gap-y-3">
-                            {roomsFor(w).map((r) => (
-                              <Checkbox
-                                key={r}
-                                isSelected={rooms.includes(r)}
-                                onChange={(checked) =>
-                                  choose(
-                                    checked
-                                      ? [...rooms, r]
-                                      : rooms.filter((s) => s !== r),
-                                  )
-                                }
-                              >
-                                {r}
-                              </Checkbox>
-                            ))}
-                          </div>
-                          <div className="flex flex-wrap justify-end gap-2 border-t border-separator-border pt-3">
-                            <Button
-                              size="small"
-                              variant="ghost"
-                              onClick={() => setAdjust(false)}
-                            >
-                              Cancel
-                            </Button>
-                            <Button
-                              variant="primary"
-                              size="small"
-                              onClick={() =>
-                                void ask(
-                                  rooms.length
-                                    ? "Exclude " + rooms.join(", ")
-                                    : "Use all available rooms",
-                                  {
-                                    ...intent,
-                                    unavailable: rooms,
-                                  },
-                                )
-                              }
-                            >
-                              Recalculate
-                            </Button>
-                          </div>
-                        </fieldset>
-                      ) : (
+                      {locations && (
+                        <dl className="flex flex-col gap-3">
+                          {locations.map(
+                            ({ place, names, note: hint }, index) => (
+                              <div key={index} className="flex flex-col gap-1">
+                                <dt className="flex flex-wrap items-baseline gap-x-2 text-body-semibold">
+                                  {place}
+                                  {hint && (
+                                    <span className="text-caption-1-regular text-text-tertiary">
+                                      {hint}
+                                    </span>
+                                  )}
+                                </dt>
+                                <dd className="text-body-regular text-text-secondary">
+                                  {new Intl.ListFormat("en").format(names)}
+                                </dd>
+                              </div>
+                            ),
+                          )}
+                        </dl>
+                      )}
+                      {error && active && (
+                        <div className="flex gap-2">
+                          <Button
+                            size="small"
+                            onClick={() => void ask(question)}
+                          >
+                            Retry
+                          </Button>
+                        </div>
+                      )}
+                      {active && offer && (
                         <div className="flex flex-wrap gap-2">
                           <Button
-                            variant="primary"
-                            trailingIcon={RiArrowRightLine}
-                            onClick={() => preview(answer.proposal!)}
+                            size="small"
+                            onClick={() => void ask("Yes", offer)}
                           >
-                            Review day plan
+                            Show {day(offer.date).toFormat("ccc, d LLL")}
                           </Button>
-                          {room && (
-                            <Button
-                              onClick={() => {
-                                choose(answer.rooms);
-                                setAdjust(true);
-                              }}
-                            >
-                              Adjust rooms
-                            </Button>
-                          )}
+                          <Button
+                            variant="ghost"
+                            size="small"
+                            onClick={() => void ask("No", offer)}
+                          >
+                            No thanks
+                          </Button>
                         </div>
-                      ))}
-                  </>
-                )}
-              </div>
-            );
-          })}
+                      )}
+                      {answer && (
+                        <>
+                          <div className="flex flex-col gap-1.5">
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                              <h3 className="text-body-semibold">
+                                {day(answer.date).toFormat("cccc, d LLL yyyy")}
+                              </h3>
+                              {intent?.kind === "schedule" && (
+                                <span className={note}>{answer.title}</span>
+                              )}
+                              {f.demo &&
+                                intent?.kind !== "location" &&
+                                answer.hasForecast && (
+                                  <span className="text-caption-1-regular text-text-tertiary">
+                                    Demo forecast
+                                  </span>
+                                )}
+                            </div>
+                            {intent?.kind === "plan" && (
+                              <p className="text-body-medium">{answer.title}</p>
+                            )}
+                            {!!answer.rooms.length && (
+                              <p className={note}>
+                                Excluded rooms · {answer.rooms.join(", ")}
+                              </p>
+                            )}
+                            {answer.hold && (
+                              <p className={note}>
+                                Left unchanged · {answer.hold}
+                              </p>
+                            )}
+                          </div>
+                          {w.school.restriction && (
+                            <p className={warning}>
+                              Local restriction · {w.school.restriction}
+                            </p>
+                          )}
+                          {answer.lines.length > 0 && (
+                            <div className="divide-y divide-separator-border">
+                              {answer.lines.map((line) => (
+                                <PlanLine key={line.id} line={line} />
+                              ))}
+                            </div>
+                          )}
+                          {answer.impact && (
+                            <p className={note}>{answer.impact}</p>
+                          )}
+                          {active &&
+                            intent &&
+                            answer.proposal &&
+                            (adjust ? (
+                              <fieldset
+                                ref={roomQuestion}
+                                className="flex min-w-0 flex-col gap-3 rounded-3xl border border-border-button-default p-4"
+                              >
+                                <legend className="px-1 text-body-medium">
+                                  Which rooms are unavailable?
+                                </legend>
+                                <div className="flex flex-wrap gap-x-5 gap-y-3">
+                                  {roomsFor(w).map((r) => (
+                                    <Checkbox
+                                      key={r}
+                                      isSelected={rooms.includes(r)}
+                                      onChange={(checked) =>
+                                        choose(
+                                          checked
+                                            ? [...rooms, r]
+                                            : rooms.filter((s) => s !== r),
+                                        )
+                                      }
+                                    >
+                                      {r}
+                                    </Checkbox>
+                                  ))}
+                                </div>
+                                <div className="flex flex-wrap justify-end gap-2 border-t border-separator-border pt-3">
+                                  <Button
+                                    size="small"
+                                    variant="ghost"
+                                    onClick={() => setAdjust(false)}
+                                  >
+                                    Cancel
+                                  </Button>
+                                  <Button
+                                    variant="primary"
+                                    size="small"
+                                    onClick={() =>
+                                      void ask(
+                                        rooms.length
+                                          ? "Exclude " + rooms.join(", ")
+                                          : "Use all available rooms",
+                                        {
+                                          ...intent,
+                                          unavailable: rooms,
+                                        },
+                                      )
+                                    }
+                                  >
+                                    Recalculate
+                                  </Button>
+                                </div>
+                              </fieldset>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                <Button
+                                  variant="primary"
+                                  trailingIcon={RiArrowRightLine}
+                                  onClick={() => preview(answer.proposal!)}
+                                >
+                                  Review day plan
+                                </Button>
+                                {room && (
+                                  <Button
+                                    onClick={() => {
+                                      choose(answer.rooms);
+                                      setAdjust(true);
+                                    }}
+                                  >
+                                    Adjust rooms
+                                  </Button>
+                                )}
+                              </div>
+                            ))}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            },
+          )}
           {attachment && (
             <Scanner
               {...props}
@@ -498,22 +604,6 @@ export function Copilot(props: Props & { open: boolean }) {
                   disabled={busy}
                 />
                 <div className="ms-auto flex items-center gap-1">
-                  {!!turns.length && (
-                    <Button
-                      variant="ghost"
-                      iconOnly
-                      leadingIcon={RiChatNewLine}
-                      disabled={busy}
-                      aria-label="New chat"
-                      title="New chat"
-                      onClick={() => {
-                        setTurns([]);
-                        attach(undefined);
-                        setText("");
-                        setAdjust(false);
-                      }}
-                    />
-                  )}
                   {pending ? (
                     <Button
                       variant="primary"
@@ -553,19 +643,26 @@ function PlanLine({
   line: ReturnType<typeof answerPlan>["lines"][number];
 }) {
   const content = (
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <span className="text-body-medium">{line.name}</span>
-        <span className="text-caption-1-regular text-text-tertiary">
-          {line.when}
-        </span>
+    <span className="flex min-w-0 flex-1 items-baseline gap-3">
+      <span
+        className="shrink-0 text-body-2-regular whitespace-nowrap text-text-secondary tabular-nums"
+        dir="ltr"
+      >
+        {line.when}
       </span>
-      <span className={note}>{line.detail}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-body-medium">{line.name}</span>
+          {line.place && <span className={note}>{line.place}</span>}
+        </span>
+        {line.detail && <span className={note}>{line.detail}</span>}
+      </span>
     </span>
   );
-  if (!line.reason) return <div className="py-3">{content}</div>;
+  if (!line.reason)
+    return <div className={cx("py-2.5", line.place && "pe-6")}>{content}</div>;
   return (
-    <details className="group py-3">
+    <details className="group py-2.5">
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring [&::-webkit-details-marker]:hidden">
         {content}
         <RiArrowDownSLine

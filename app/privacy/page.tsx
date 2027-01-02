@@ -40,12 +40,13 @@ export default function Page() {
         <h2>Ask AirBell</h2>
         <p>
           Ask AirBell uses an external AI service in both demo and school
-          workspaces. The service receives your question, up to three previous
-          questions and dates. For timetable scans it receives the selected page
-          image or pasted text and the selected date. Remove student names,
-          health details and other sensitive information before sending. AirBell
-          saves the activities you import and the changes you approve in your
-          workspace.
+          workspaces. The service receives your question, dates, and up to three
+          recent exchanges with brief results. It does not receive the full
+          timetable as chat history. For timetable scans it receives the
+          selected page image or pasted text and the selected date. Remove
+          student names, health details and other sensitive information before
+          sending. AirBell saves the activities you import and the changes you
+          approve in your workspace.
         </p>
       </section>
       <section>

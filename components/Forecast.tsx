@@ -1,5 +1,5 @@
 "use client";
-import { ButtonLink } from "@/components/base/buttons/button";
+import { Button, ButtonLink } from "@/components/base/buttons/button";
 
 import { useState } from "react";
 import {
@@ -25,10 +25,12 @@ export function ForecastChart({
   f,
   s,
   date,
+  refresh,
 }: {
   f: Forecast;
   s: School;
   date: string;
+  refresh: (() => void) | undefined;
 }) {
   const [metric, select] = useState<"aqi" | "pm" | "dust">("aqi");
   const labels = { aqi: "US AQI", pm: "PM₂.₅", dust: "PM₁₀" };
@@ -182,62 +184,73 @@ export function ForecastChart({
           Forecast unavailable for these hours. Review outdoor plans manually.
         </p>
       )}
+      {!f.demo && (
+        <div className="flex flex-wrap items-start justify-between gap-2 border-t border-separator-border pt-3">
+          <ForecastDetails f={f} s={s} />
+          <Button
+            variant="ghost"
+            size="small"
+            disabled={!refresh}
+            onClick={refresh}
+          >
+            Refresh forecast
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
-export function Credit({ f, s }: { f: Forecast; s: School }) {
+function ForecastDetails({ f, s }: { f: Forecast; s: School }) {
   const stamp = (t: number) =>
     DateTime.fromMillis(t, { zone: s.zone }).toFormat("dd LLL HH:mm");
-  if (f.demo) return null;
   return (
-    <footer className="border-t border-separator-border pt-3 text-caption-1-regular">
-      <b>{source(f.demo)} · US AQI</b> ·{" "}
-      {f.hours.length
-        ? "Area model retrieved " +
-          stamp(f.at) +
-          " · through " +
-          stamp(f.hours.at(-1)!.t + 3600000)
-        : "Unavailable or stale"}{" "}
-      · {s.zone}
+    <details className="min-w-0 grow basis-56 text-body-2-regular text-text-secondary">
+      <summary className="cursor-pointer rounded-md py-1.5 text-body-2-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+        {source(f.demo)} · Forecast details
+      </summary>
+      <p>
+        {f.hours.length
+          ? "Area model retrieved " +
+            stamp(f.at) +
+            " · through " +
+            stamp(f.hours.at(-1)!.t + 3600000)
+          : "Unavailable or stale"}{" "}
+        · {s.zone}
+      </p>
       <p>
         Local orders take precedence. Check indoor conditions and official
         advice. This planner cannot guarantee safety.
       </p>
-      <details>
-        <summary className="cursor-pointer text-body-2-medium">
-          Forecast sources and guidance
-        </summary>
-        <div className="flex flex-wrap gap-2 pt-2">
-          <ButtonLink
-            variant="ghost"
-            size="small"
-            href="https://open-meteo.com/en/docs/air-quality-api"
-          >
-            Open-Meteo
-          </ButtonLink>
-          <ButtonLink
-            variant="ghost"
-            size="small"
-            href="https://atmosphere.copernicus.eu/"
-          >
-            CAMS
-          </ButtonLink>
-          <ButtonLink
-            variant="ghost"
-            size="small"
-            href="https://document.airnow.gov/air-quality-and-outdoor-guidance-for-schools.pdf"
-          >
-            AirNow schools guide
-          </ButtonLink>
-          <ButtonLink
-            variant="ghost"
-            size="small"
-            href="https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication"
-          >
-            WHO air pollution guidance
-          </ButtonLink>
-        </div>
-      </details>
-    </footer>
+      <div className="flex flex-wrap gap-2 pt-2">
+        <ButtonLink
+          variant="ghost"
+          size="small"
+          href="https://open-meteo.com/en/docs/air-quality-api"
+        >
+          Open-Meteo
+        </ButtonLink>
+        <ButtonLink
+          variant="ghost"
+          size="small"
+          href="https://atmosphere.copernicus.eu/"
+        >
+          CAMS
+        </ButtonLink>
+        <ButtonLink
+          variant="ghost"
+          size="small"
+          href="https://document.airnow.gov/air-quality-and-outdoor-guidance-for-schools.pdf"
+        >
+          AirNow schools guide
+        </ButtonLink>
+        <ButtonLink
+          variant="ghost"
+          size="small"
+          href="https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication"
+        >
+          WHO air pollution guidance
+        </ButtonLink>
+      </div>
+    </details>
   );
 }

@@ -11,6 +11,8 @@
 
 Teachers can edit schedules and review changes. Administrators also manage school settings, membership and public notices.
 
+In **Overview → Forecast**, open **Forecast details** for the data source, update time and guidance. Choose **Refresh forecast** to reload the forecast and schedule for your school.
+
 ## AirBell Copilot
 
 Choose **Ask AirBell** in the sidebar footer. On a phone, open **Menu** first. Send a question with Enter. Shift+Enter starts a new line. Use **Adjust rooms** to try other exclusions, or attach a timetable with the paperclip. The conversation stays in memory while you work on the same day and schedule. **New chat** clears it. The demo uses the same AI service as school accounts.
@@ -23,7 +25,7 @@ Use **Scan my timetable** or the paperclip to select **Photo or image**, **PDF d
 
 Set `GROQ_API_KEY` on the server and redeploy. Locally use `.env.local` and restart the server. The key enables chat and timetable extraction in school and demo workspaces. Without the key, Ask AirBell reports that it needs configuration. The rest of the planner remains available.
 
-Groq receives the current question, up to three earlier questions and dates, or the selected timetable page or pasted text and date. The browser computes schedule results. Staff review and approve every change. The school database does not store raw attachments or chat messages.
+Groq receives the current question, up to three previous exchanges with dates and brief results, or the selected timetable page or pasted text and date. The browser computes schedule results. Staff review and approve every change. The school database does not store raw attachments or chat messages.
 
 Demo traffic uses your API quota. Each server instance allows six requests a minute per member or demo workspace, with a combined limit of 30 demo requests a minute per instance. Set project spending limits and deployment-wide rate limits before opening a public demo.
 
@@ -124,7 +126,7 @@ npm run build
 npm start
 ```
 
-For Vercel, use the Next.js preset and run migrations against the target database before deployment. Serve over HTTPS. On supported browsers, choose Install AirBell in the planner sidebar or use the browser’s installation menu. When disconnected, the app displays a reconnect screen. School pages and records are fetched from the server. The demo cookie lasts 24 hours, but demo records persist. Configure backups, data retention and access controls before using school data. Keep student records out of the planner.
+For Vercel, use the Next.js preset and run migrations against the target database before deployment. Serve over HTTPS. On supported browsers, choose Settings → App installation → Install AirBell or use the browser’s installation menu. When disconnected, the app displays a reconnect screen. School pages and records are fetched from the server. The demo cookie lasts 24 hours, but demo records persist. Configure backups, data retention and access controls before using school data. Keep student records out of the planner.
 
 ## School impact simulator
 

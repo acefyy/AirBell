@@ -65,6 +65,7 @@ export function Overview({
   date,
   w,
   f,
+  refresh,
   review,
   edit,
   timetable,
@@ -76,6 +77,7 @@ export function Overview({
   notify,
   impact,
 }: ScheduleProps & {
+  refresh: (() => void) | undefined;
   timetable: () => void;
   openPlan: () => void;
   openWeek: () => void;
@@ -380,7 +382,7 @@ export function Overview({
       )}
       {view === "Forecast" && (
         <>
-          <ForecastChart f={f} date={date} s={w.school} />
+          <ForecastChart f={f} date={date} s={w.school} refresh={refresh} />
           {next.length > 0 && (
             <section className="panel">
               <h2>Upcoming reviews</h2>

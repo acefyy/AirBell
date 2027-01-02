@@ -224,6 +224,7 @@ export interface ModalHeaderProps {
   tone?: "default" | "danger";
   /** Show the dismiss button in the top corner. Default true. */
   showCloseButton?: boolean;
+  actions?: ReactNode;
   closeLabel?: string;
   className?: string;
   /** Extra content under the description, e.g. tabs or a step indicator. */
@@ -236,6 +237,7 @@ export function ModalHeader({
   icon: Icon,
   tone = "default",
   showCloseButton = true,
+  actions,
   closeLabel = "Close",
   className,
   children,
@@ -272,6 +274,7 @@ export function ModalHeader({
         ) : null}
         {children}
       </div>
+      {actions}
       {showCloseButton ? (
         <CloseButton size="sm" aria-label={closeLabel} onClick={close} className="mt-0.5 -me-1 shrink-0" />
       ) : null}

@@ -1,6 +1,5 @@
 "use client";
 // BoardUI's flat sidebar, customized for a single AirBell school.
-import { useInstallApp } from "@/components/AppInstall";
 import {
   useState,
   useId,
@@ -13,15 +12,13 @@ import {
   RiSideBarFill,
   RiLogoutBoxRLine,
   RiCloseLine,
-  RiDownloadLine,
+  RiSparkling2Line,
 } from "@remixicon/react";
 import { useTemplateCopy } from "@/components/foundations/template-copy/template-copy";
 import {
   useScrollFade,
   ScrollFade,
 } from "@/components/foundations/scroll-fade/scroll-fade";
-import { Button } from "@/components/base/buttons/button";
-import { RiSparkling2Line } from "@remixicon/react";
 import { Kbd } from "@/components/base/kbd/kbd";
 import { Avatar } from "@/components/base/avatar/avatar";
 import { IconButton } from "@/components/base/buttons/icon-button";
@@ -68,6 +65,7 @@ function NavItem({
   icon: Icon,
   label,
   badge,
+  disabled,
   isSelected = false,
   collapsed = false,
 
@@ -76,6 +74,7 @@ function NavItem({
   icon: IconComponent;
   label: string;
   badge?: ReactNode;
+  disabled?: boolean;
   isSelected?: boolean;
   collapsed?: boolean;
 
@@ -94,9 +93,12 @@ function NavItem({
             }
           : undefined
       }
+      disabled={disabled}
       aria-current={isSelected ? "page" : undefined}
       aria-label={label}
-      aria-haspopup={label === "Settings" ? "dialog" : undefined}
+      aria-haspopup={
+        label === "Settings" || label === "Ask AirBell" ? "dialog" : undefined
+      }
       title={collapsed ? label : undefined}
       className={cx(
         "flex items-center justify-between overflow-hidden rounded-2lg p-2 min-h-10 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
@@ -189,7 +191,6 @@ type Props = {
   ask: () => void;
   busy: boolean;
   activateSearch: () => void;
-  school: string;
   role: string;
   account: string;
   demo: boolean;
@@ -203,14 +204,12 @@ export function DashboardSidebar({
   ask,
   busy,
   activateSearch,
-  school,
   role,
   account,
   demo,
   exit,
 }: Props) {
   const [collapsed, setCollapsed] = useState(false);
-  const install = useInstallApp();
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
   const fade = useScrollFade();
   const flat = mobile;
@@ -330,62 +329,22 @@ export function DashboardSidebar({
               )
               .map(nav)}
           </nav>
-          <div className="mt-auto flex flex-col gap-1">
-            {!collapsed && (
-              <div className="flex items-center gap-2 p-2 mb-1">
-                <Avatar
-                  initials={school
-                    .split(/\s+/)
-                    .map((v) => v[0])
-                    .slice(0, 2)
-                    .join("")
-                    .toUpperCase()}
-                  size="sm"
-                  color="blue"
-                />
-                <div className="min-w-0">
-                  <p
-                    className="truncate text-body-medium text-text-primary"
-                    title={school}
-                  >
-                    {school}
-                  </p>
-                </div>
-              </div>
-            )}
-            <nav aria-label="School">
-              {items.filter((i) => i.label === "Settings").map(nav)}
-              {install &&
-                nav({
-                  label: "Install AirBell",
-                  icon: RiDownloadLine,
-                  onClick: () => {
-                    void install();
-                  },
-                })}
-            </nav>
-          </div>
         </div>
         <ScrollFade
           progress={fade.progress}
           surfaceClassName="from-background-secondary-default"
         />
       </div>
-      <div className="border-t border-separator-border px-1.5 pt-3 pb-1.5">
-        <Button
-          variant="secondary"
-          leadingIcon={RiSparkling2Line}
-          iconOnly={collapsed}
-          aria-label="Ask AirBell"
-          title="Ask AirBell"
-          aria-haspopup="dialog"
+      <nav aria-label="Workspace" className="flex flex-col gap-1 px-1.5 pb-1">
+        <NavItem
+          label="Ask AirBell"
+          icon={RiSparkling2Line}
+          collapsed={collapsed}
           disabled={busy}
-          className="w-full [&_svg]:text-accent-600"
           onClick={ask}
-        >
-          {collapsed ? null : "Ask AirBell"}
-        </Button>
-      </div>
+        />
+        {items.filter((item) => item.label === "Settings").map(nav)}
+      </nav>
       {!demo && (
         <div className="p-1.5 border-t border-separator-border flex items-center gap-2 pt-3">
           {!collapsed && (

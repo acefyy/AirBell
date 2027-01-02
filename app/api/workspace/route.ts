@@ -26,6 +26,7 @@ import {
   translationsSchema,
 } from "@/lib/notice-language";
 import { noticeForecast } from "@/lib/family-notice";
+import { historyEntry } from "@/lib/copilot";
 import { approveDay } from "@/lib/day-plan";
 import { forecast } from "@/lib/forecast";
 import { recordOutcome } from "@/lib/results";
@@ -39,7 +40,7 @@ const command = z.discriminatedUnion("op", [
       z.strictObject({
         date: z.iso.date(),
         question: z.string().trim().min(1).max(500),
-        previous: z.array(z.string().max(500)).max(3).optional(),
+        previous: z.array(historyEntry).max(3).optional(),
       }),
       z.strictObject({
         date: z.iso.date(),

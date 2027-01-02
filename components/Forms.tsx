@@ -11,6 +11,8 @@ import { ButtonLink } from "@/components/base/buttons/button";
 import { DatePicker } from "@/components/base/date-picker/date-picker";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Tag, TagGroup } from "@/components/base/tag-group/tag-group";
+import { useInstallApp } from "@/components/AppInstall";
+import { RiDownloadLine } from "@remixicon/react";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { FileUpload } from "@/components/base/file-upload/file-upload";
 import { useId, useState } from "react";
@@ -383,12 +385,13 @@ type Place = {
   longitude: number;
   timezone: string;
 };
-type SchoolSection = "school" | "schedule" | "air-quality" | "teachers";
+type SchoolSection = "school" | "schedule" | "air-quality" | "teachers" | "app";
 const settingsSections: SettingsSection<SchoolSection>[] = [
   { id: "school", label: "School profile", icon: RiMapPinLine },
   { id: "schedule", label: "Schedule", icon: RiCalendarScheduleLine },
   { id: "air-quality", label: "Air quality", icon: RiWindyLine },
   { id: "teachers", label: "Teachers", icon: RiGroupLine },
+  { id: "app", label: "App installation", icon: RiDownloadLine },
 ];
 
 const fieldSection = {
@@ -424,17 +427,22 @@ export function Settings({
   w,
   run,
   teachers = [],
+  appOnly = false,
   dialog,
   setup,
 }: {
   w?: Workspace;
   run: Run;
+  appOnly?: boolean;
   teachers?: { name: string; id: string }[];
   dialog?: { open: boolean; close: () => void; busy: boolean; error: string };
   setup?: { busy: boolean; error: string };
 }) {
   const formId = useId();
-  const [section, selectSection] = useState<SchoolSection>("school"),
+  const install = useInstallApp();
+  const [section, selectSection] = useState<SchoolSection>(
+      appOnly ? "app" : "school",
+    ),
     [saved, setSaved] = useState(""),
     [validation, setValidation] = useState(""),
     [s, setSchool] = useState(
@@ -620,7 +628,7 @@ export function Settings({
           {saved}
         </p>
       )}
-      {section !== "teachers" && (
+      {section !== "teachers" && section !== "app" && (
         <form
           id={formId}
           className={setup ? "gap-4" : undefined}
@@ -1058,13 +1066,14 @@ export function Settings({
     <SettingsModal
       isOpen={dialog.open}
       onClose={dialog.close}
-      sections={settingsSections.filter(
-        ({ id }) => id !== "teachers" || !w?.demo,
+      sections={settingsSections.filter(({ id }) =>
+        appOnly ? id === "app" : id !== "teachers" || !w?.demo,
       )}
       selected={section}
       onSelect={selectSection}
       footer={
-        section !== "teachers" && (
+        section !== "teachers" &&
+        section !== "app" && (
           <Button
             form={formId}
             type="submit"
@@ -1076,7 +1085,29 @@ export function Settings({
         )
       }
     >
-      {content}
+      {section === "app" ? (
+        <div className="flex flex-col items-start gap-4">
+          <p className="text-body-regular text-text-secondary">
+            Open AirBell from your home screen or desktop.
+          </p>
+          {install ? (
+            <Button
+              variant="primary"
+              leadingIcon={RiDownloadLine}
+              onClick={() => void install()}
+            >
+              Install AirBell
+            </Button>
+          ) : (
+            <p className="text-body-2-regular text-text-secondary">
+              If available, choose Install or Add to Home Screen in your
+              browser’s menu. On iPhone or iPad, open the Share menu in Safari.
+            </p>
+          )}
+        </div>
+      ) : (
+        content
+      )}
     </SettingsModal>
   );
 }
