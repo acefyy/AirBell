@@ -39,7 +39,8 @@ export default function Page() {
       <section>
         <h2>Service providers and cookies</h2>
         <p>
-          The hosted app uses Vercel and PostgreSQL. School coordinates and
+          The hosted app uses Vercel and PostgreSQL. We use Vercel Web
+          Analytics to count visitors and page views. School coordinates and
           location searches are sent to Open-Meteo for forecasts and geocoding.
           Resend handles account emails and optional staff digests. Sign-in and
           demo cookies maintain sessions. The demo cookie lasts 24 hours, and

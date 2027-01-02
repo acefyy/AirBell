@@ -1,6 +1,7 @@
 import "@fontsource-variable/inter";
 import "./globals.css";
 import "./flight.css";
+import { Analytics } from "@vercel/analytics/next";
 import { AppInstall } from "@/components/AppInstall";
 import { PageFlight } from "@/components/PageFlight";
 import type { Metadata } from "next";
@@ -19,6 +20,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <AppInstall>
           <PageFlight>{children}</PageFlight>
         </AppInstall>
+        <Analytics />
       </body>
     </html>
   );
