@@ -3,9 +3,16 @@ export async function renderPage(
   file: File,
   page: number,
   canvas: HTMLCanvasElement,
+  signal: AbortSignal,
 ) {
+  if (
+    file.size > 8 * 1024 * 1024 ||
+    !/\.(png|jpe?g|webp|pdf)$/i.test(file.name)
+  )
+    throw Error("Invalid attachment");
   if (/\.pdf$/i.test(file.name)) {
     const pdf = await import("pdfjs-dist");
+    signal.throwIfAborted();
     pdf.GlobalWorkerOptions.workerSrc = "/scanner/pdf.worker.min.mjs";
     const task = pdf.getDocument({
       data: await file.arrayBuffer(),
@@ -14,6 +21,7 @@ export async function renderPage(
     try {
       const doc = await task.promise;
       const sheet = await doc.getPage(page);
+      signal.throwIfAborted();
       const box = sheet.getViewport({ scale: 1 });
       const viewport = sheet.getViewport({
         scale: 2000 / Math.max(box.width, box.height),
@@ -28,6 +36,7 @@ export async function renderPage(
   }
   const image = await createImageBitmap(file);
   try {
+    signal.throwIfAborted();
     const scale = Math.min(2, 2000 / Math.max(image.width, image.height));
     canvas.width = image.width * scale;
     canvas.height = image.height * scale;
@@ -38,27 +47,5 @@ export async function renderPage(
     return 1;
   } finally {
     image.close();
-  }
-}
-
-export async function readPage(canvas: HTMLCanvasElement, signal: AbortSignal) {
-  const { createWorker, PSM } = await import("tesseract.js");
-  signal.throwIfAborted();
-  const worker = await createWorker("eng", 1, {
-    workerPath: "/scanner/worker.min.js",
-    corePath: "/scanner/tesseract-core-lstm.wasm.js",
-    langPath: "/scanner",
-    workerBlobURL: false,
-  });
-  const stop = () => void worker.terminate();
-  signal.addEventListener("abort", stop, { once: true });
-  try {
-    signal.throwIfAborted();
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-    const result = await worker.recognize(canvas);
-    return result.data.text;
-  } finally {
-    signal.removeEventListener("abort", stop);
-    stop();
   }
 }

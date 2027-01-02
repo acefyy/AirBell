@@ -3,8 +3,6 @@ import {
   activity,
   empty,
   on,
-  shift,
-  today,
   types,
   type Activity,
   type Forecast,
@@ -65,89 +63,6 @@ export const roomsFor = (w: Workspace) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-export function localIntent(
-  question: string,
-  selected: string,
-  w: Workspace,
-): Intent {
-  const q = question
-    .toLowerCase()
-    .replace(/\b(can['’]t|cannot|must not|don['’]t) cancel\b/g, "retain");
-  const now = today(w.school, w.demo);
-  const date =
-    q.match(/\b\d{4}-\d\d-\d\d\b/)?.[0] ??
-    (mentions(q, "tomorrow")
-      ? shift(now, 1)
-      : mentions(q, "today")
-        ? now
-        : selected);
-  const unsupported = (): Intent => ({
-    kind: "unsupported",
-    date,
-    unavailable: [],
-    hold: "",
-    focus: "",
-  });
-  if (
-    !z.iso.date().safeParse(date).success ||
-    /\b(health|medical|sick|safe|asthma|cancel|delete|approve|next week|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(
-      q,
-    )
-  )
-    return unsupported();
-  const rooms = roomsFor(w);
-  const noRoom =
-    /\b(without|unavailable|not available|isn.t available|closed|blocked|exclude|busy|no|occupied|can.t use)\b/.test(
-      q,
-    );
-  const unavailable = noRoom
-    ? rooms.filter(
-        (room) =>
-          mentions(q, room) ||
-          (mentions(room, "hall") &&
-            mentions(q, "hall") &&
-            rooms.filter((r) => mentions(r, "hall")).length === 1),
-      )
-    : [];
-  const events = on(w.items, date);
-  const exact = events.filter((a) => mentions(q, a.name));
-  const matches = exact.length
-    ? exact
-    : events.filter(
-        (a) =>
-          mentions(q, a.name) ||
-          mentions(q, a.type) ||
-          (mentions(a.name, "PE") && mentions(q, "PE")),
-      );
-  const hold =
-    (!unavailable.length && mentions(q, "exclude")) ||
-    /\b(skip|leave out|don.t move|keep .+ (fixed|unchanged|in place))\b/.test(
-      q,
-    );
-  if (
-    (hold && matches.length !== 1) ||
-    (noRoom && !unavailable.length && !hold) ||
-    (!matches.length &&
-      !unavailable.length &&
-      !/\b(plan|review|changes?|outdoor|schedule|timetable|aqi|forecast|activities|tomorrow|today|minutes|recess|pe)\b/.test(
-        q,
-      ))
-  )
-    return unsupported();
-  return {
-    kind:
-      /\b(schedule|timetable|scheduled|forecast|aqi)\b/.test(q) &&
-      !noRoom &&
-      !hold
-        ? "schedule"
-        : "plan",
-    date,
-    unavailable,
-    hold: hold ? matches[0].name : "",
-    focus: !hold && matches.length === 1 ? matches[0].name : "",
-  };
-}
-
 export function answerPlan(intent: Intent, w: Workspace, f: Forecast) {
   const { date } = intent;
   if (intent.kind === "unsupported" || !z.iso.date().safeParse(date).success)
@@ -192,15 +107,25 @@ export function answerPlan(intent: Intent, w: Workspace, f: Forecast) {
           peak +
           " US AQI · Review level " +
           reviewThreshold(a, w.school);
-    const change =
-      row?.included && row.p.after
-        ? row.p.action + " · " + summary(row.p.after)
-        : "Unchanged";
+    const change = !schedule && row?.included ? row.p.after : undefined;
+    const detail =
+      !row || schedule
+        ? info
+        : !change
+          ? hold?.id === a.id
+            ? "Left unchanged"
+            : "Needs a decision"
+          : !change.outdoor
+            ? "Move to " + (change.room || "an indoor space")
+            : row.p.action === "Reschedule"
+              ? "Move to " + change.start + "–" + change.end
+              : row.p.action;
     return {
       id: a.id,
       name: a.name,
-      when: summary(a),
-      detail: !schedule && row ? change + " · " + row.p.reason : info,
+      when: schedule ? summary(a) : a.start + "–" + a.end,
+      detail,
+      reason: !schedule && row ? row.p.reason : undefined,
     };
   });
   const count = p.rows.length - p.choices.length;
@@ -211,9 +136,8 @@ export function answerPlan(intent: Intent, w: Workspace, f: Forecast) {
       : !p.rows.length
         ? "No upcoming activities awaiting review."
         : p.choices.length +
-          " proposed changes · " +
-          count +
-          " still to review";
+          (p.choices.length === 1 ? " proposed change" : " proposed changes") +
+          (count ? " · " + count + " still to review" : "");
   const retained = p.rows.reduce(
     (sum, r) =>
       sum +
@@ -250,49 +174,6 @@ export function answerPlan(intent: Intent, w: Workspace, f: Forecast) {
   };
 }
 
-export function parseLines(text: string, date: string): ScanRow[] {
-  return text.split(/\r?\n/).flatMap((line) => {
-    const match = line.match(
-      /\b(\d{1,2})[:.](\d{2})\s*([ap]m)?\s*(?:[-–—|]|to|\s)\s*(\d{1,2})[:.](\d{2})\s*([ap]m)?\b/i,
-    );
-    if (!match) return [];
-    function time(hour: string, minute: string, suffix?: string) {
-      const h = suffix
-        ? (Number(hour) % 12) + (suffix.toLowerCase() === "pm" ? 12 : 0)
-        : Number(hour);
-      return String(h).padStart(2, "0") + ":" + minute;
-    }
-    const printed = line.match(/\b\d{4}-\d\d-\d\d\b/)?.[0];
-    const [name, cohort = "", staff = "", room = ""] = line
-      .replace(match[0], " ")
-      .replace(printed ?? "", "")
-      .replace(/\b(?:outdoors?|indoors?)\b/gi, "")
-      .replace(/^[\s|:–-]+/, "")
-      .split("|")
-      .map((s) => s.trim());
-    const type =
-      types.find((t) => mentions(name, t)) ??
-      (mentions(name, "PE") ? "Physical education" : "Event");
-    return [
-      {
-        name,
-        cohort,
-        staff,
-        room,
-        type,
-        date: printed ?? date,
-        start: time(match[1], match[2], match[3]),
-        end: time(match[4], match[5], match[6]),
-        outdoor: /\boutdoors?\b/i.test(line)
-          ? true
-          : /\bindoors?\b/i.test(line)
-            ? false
-            : null,
-        uncertainty: printed ? "" : "Check the selected date.",
-      },
-    ];
-  });
-}
 export function draftRow(row: ScanRow): { item: Activity; warning: string } {
   const { uncertainty, outdoor, ...fields } = row;
   return {

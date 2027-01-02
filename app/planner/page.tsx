@@ -51,7 +51,6 @@ import {
   type Forecast,
 } from "@/lib/model";
 type Data = {
-  cloudCopilot?: boolean;
   w?: Workspace;
   f: Forecast;
   role: string;
@@ -188,7 +187,10 @@ function Planner({
       }
       set(d);
       close();
-      if (args.op === "approveDay" && !weekly) navigate("Overview");
+      if (args.op === "approveDay" && !weekly) {
+        if (typeof args.date === "string") go(args.date);
+        navigate("Overview");
+      }
       if (args.op === "decide" && args.accept) window.scrollTo(0, 0);
       return true;
     } catch (e) {
@@ -670,7 +672,6 @@ function Planner({
         key={date + "-" + data.version + "-" + f.hours.length}
         open={copilot}
         {...{ w, f, date, error, busy }}
-        cloud={!!data.cloudCopilot}
         close={() => {
           fail("");
           openCopilot(false);
@@ -678,7 +679,6 @@ function Planner({
         preview={(proposal) => {
           fail("");
           openCopilot(false);
-          go(proposal.date);
           planDay(proposal);
         }}
         save={async (items) => {
@@ -692,8 +692,18 @@ function Planner({
       />
       {planning && (
         <DayPlan
-          {...{ w, f, date, run, error }}
+          {...{ w, f, run, error }}
+          date={typeof planning === "object" ? planning.date : date}
           initial={typeof planning === "object" ? planning : undefined}
+          backToChat={
+            typeof planning === "object"
+              ? () => {
+                  fail("");
+                  planDay(false);
+                  openCopilot(true);
+                }
+              : undefined
+          }
           close={() => planDay(false)}
         />
       )}

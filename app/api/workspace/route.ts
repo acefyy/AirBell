@@ -43,6 +43,10 @@ const command = z.discriminatedUnion("op", [
       }),
       z.strictObject({
         date: z.iso.date(),
+        timetable: z.string().trim().min(1).max(16000),
+      }),
+      z.strictObject({
+        date: z.iso.date(),
         image: z.base64().min(16).max(3500000).startsWith("/9j/"),
       }),
     ]),
@@ -182,17 +186,24 @@ export async function POST(r: Request) {
     if (!row || row.data.demo !== !!demo)
       return reply({ error: "School unavailable" }, 404);
     const w: Workspace = row.data;
-    const cloudCopilot =
-      !demo && !!session && !!process.env.GROQ_API_KEY?.trim();
     if (c.op === "copilot") {
-      if (!cloudCopilot || !session)
-        return reply({ error: "Cloud Copilot is disabled." }, 403);
+      if (!process.env.GROQ_API_KEY?.trim())
+        return reply(
+          {
+            error:
+              "Ask AirBell isn’t configured yet. Contact the site administrator.",
+          },
+          503,
+        );
       try {
         const { allowCopilot, interpret } =
           await import("@/lib/copilot-server");
-        if (!allowCopilot(session.user.id))
+        if (
+          !allowCopilot(demo ? "demo:" + key : "user:" + session!.user.id) ||
+          (demo && !allowCopilot("public", Date.now(), 30))
+        )
           return reply(
-            { error: "Please wait a minute before using Groq again." },
+            { error: "Please wait a minute before asking again." },
             429,
           );
         return reply(await interpret(c.input, w));
@@ -200,7 +211,7 @@ export async function POST(r: Request) {
         return reply(
           {
             error:
-              "Groq couldn’t process this request. Try on-device mode or retry with a shorter question or smaller image.",
+              "AirBell couldn’t process this request. Try again with a shorter question or a smaller image.",
           },
           502,
         );
@@ -406,7 +417,6 @@ export async function POST(r: Request) {
         : [];
     return reply({
       w: role === "teacher" ? { ...w, notices: [] } : w,
-      cloudCopilot,
       version,
       role,
       teachers,

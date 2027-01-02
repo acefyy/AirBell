@@ -39,15 +39,13 @@ export default function Page() {
       <section>
         <h2>Ask AirBell</h2>
         <p>
-          On-device mode reads timetable pages and interprets questions in your
-          browser. When configured, Groq AI is the default for signed-in school
-          members. You can switch to on-device mode before sending. Groq
-          receives your question, up to three previous Groq questions and dates,
-          or the selected page image and date when you send a scan. Remove
-          student names, health details and other sensitive information first.
-          AirBell saves only the activities you import and the changes you
-          approve in the workspace. Pasted timetable text is processed on your
-          device.
+          Ask AirBell uses an external AI service in both demo and school
+          workspaces. The service receives your question, up to three previous
+          questions and dates. For timetable scans it receives the selected page
+          image or pasted text and the selected date. Remove student names,
+          health details and other sensitive information before sending. AirBell
+          saves the activities you import and the changes you approve in your
+          workspace.
         </p>
       </section>
       <section>

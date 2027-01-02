@@ -22,25 +22,83 @@ try {
   const pdf = await p.pdf({ width: "1000px", height: "240px" });
   await p.goto(url + "/planner?demo", { timeout: 90000 });
   await click("Ask AirBell");
-  const blocked = await p.request.post(url + "/api/workspace", {
-    headers: { Origin: new URL(url).origin },
-    data: {
-      op: "copilot",
-      input: { date: "2026-12-28", question: "What needs review?" },
-    },
+  await p.route("**/api/workspace", async (route) => {
+    const { op, input } = route.request().postDataJSON();
+    if (op !== "copilot") return route.continue();
+    if (input.image || input.timetable)
+      return route.fulfill({
+        json: {
+          rows: [
+            {
+              date: input.date,
+              name: "Garden club",
+              start: "12:00",
+              end: "12:30",
+              type: "Event",
+              outdoor: true,
+              room: "",
+              cohort: "",
+              staff: "",
+              uncertainty: "",
+            },
+          ],
+        },
+      });
+    return route.fulfill({
+      json: {
+        intent: {
+          kind: "plan",
+          date: input.question.includes("tomorrow") ? "2026-12-29" : input.date,
+          hold: "",
+          focus: "",
+          unavailable: input.question.includes("Main hall")
+            ? ["Main hall"]
+            : [],
+        },
+        reply: "Here is your plan.",
+      },
+    });
   });
-  assert.equal(blocked.status(), 403);
+  assert.doesNotMatch(
+    await p.getByRole("dialog").innerText(),
+    /groq|on device/i,
+  );
   await p.waitForTimeout(350);
   await snap("chat");
   const message = p.getByRole("textbox", { name: "Message AirBell" });
+  await message.fill("Keep this draft");
+  await click("Scan my timetable");
+  const invalid = p.waitForEvent("filechooser");
+  await click("Photo or image");
+  await (
+    await invalid
+  ).setFiles({
+    name: "broken.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("invalid image"),
+  });
+  await see("Couldn’t read this file");
+  assert.equal(
+    await p.getByRole("button", { name: "Scan timetable" }).isDisabled(),
+    true,
+  );
+  await click("Remove attachment");
+  assert.equal(await message.inputValue(), "Keep this draft");
   await message.fill("What needs review?");
   await message.press("Enter");
+  await click("Adjust rooms");
+  await snap("rooms");
+  await click("Cancel");
   await click("Adjust rooms");
   await p.getByText("Main hall", { exact: true }).last().click();
   await click("Recalculate");
   await see("Excluded rooms · Main hall");
   await message.fill("What about tomorrow?");
   await click("Send message");
+  await see("Tuesday, 29 Dec 2026");
+  await click("Review day plan");
+  await see("Day plan · Tuesday");
+  await click("Back to chat");
   await see("Tuesday, 29 Dec 2026");
   await click("New chat");
   await click("What if Main hall is closed?");
@@ -51,7 +109,8 @@ try {
     await p.getByRole("checkbox", { name: "Main hall" }).isChecked(),
     true,
   );
-  await click("Cancel");
+  await click("Back to chat");
+  await click("Close");
   await p.setViewportSize({ width: 375, height: 812 });
   await click("Menu");
   await click("Ask AirBell");
@@ -62,11 +121,13 @@ try {
     ["page.pdf", "application/pdf", pdf],
     ["page.png", "image/png", image],
   ]) {
-    await p
-      .locator("input[type=file]")
-      .last()
-      .setInputFiles({ name, mimeType, buffer });
-    await click("Scan on device");
+    if (name.endsWith("png")) await click("Attach timetable");
+    const picker = p.waitForEvent("filechooser");
+    await click(name.endsWith("pdf") ? "PDF document" : "Photo or image");
+    await (await picker).setFiles({ name, mimeType, buffer });
+    await p.getByText(name, { exact: true }).waitFor();
+    await snap("preview");
+    await click("Scan timetable");
     await see("Review 1 activity");
     await snap(name);
     assert.equal(
@@ -74,8 +135,7 @@ try {
       true,
     );
     if (name.endsWith(".pdf")) {
-      await click("Back to scan");
-      await click("Change file");
+      await click("Remove attachment");
     }
   }
   await p.getByText("Edit activity", { exact: true }).first().click();
@@ -89,10 +149,9 @@ try {
   await click("Menu");
   await click("Ask AirBell");
   await click("Attach timetable");
-  await p
-    .getByLabel("Paste or correct timetable text")
-    .fill("12:00-12:30 Garden club");
-  await click("Preview text");
+  await click("Paste timetable");
+  await p.getByLabel("Timetable text").fill("12:00-12:30 Garden club");
+  await click("Scan timetable");
   await see("Conflicts with Garden club");
   assert.equal(
     await p.getByRole("button", { name: "Import activities" }).isDisabled(),
@@ -102,13 +161,7 @@ try {
   const questions = [];
   await p.route("**/api/workspace", async (route) => {
     const { op, input } = route.request().postDataJSON();
-    if (op !== "copilot") {
-      const response = await route.fetch();
-      return route.fulfill({
-        response,
-        json: { ...(await response.json()), cloudCopilot: true },
-      });
-    }
+    if (op !== "copilot") return route.continue();
     questions.push(input);
     if (questions.length === 2)
       return route.fulfill({
@@ -142,6 +195,9 @@ try {
   await click("Retry");
   await click("Review day plan");
   assert.deepEqual(questions[2].previous, ["Show proposed changes"]);
+  await snap("approval");
+  await click("Approve 3 changes");
+  await see("3 changes approved for this day");
   console.log("Copilot browser checks passed");
 } catch (e) {
   await snap("failure");

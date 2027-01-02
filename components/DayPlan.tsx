@@ -35,8 +35,10 @@ export function DayPlan({
   close,
   week,
   initial,
+  backToChat,
   error,
 }: {
+  backToChat?: () => void;
   initial?: import("@/lib/copilot").Proposal;
   error?: string;
   w: Workspace;
@@ -91,7 +93,7 @@ export function DayPlan({
       isDismissable={!saving}
       isKeyboardDismissDisabled={saving}
       onOpenChange={(open) => {
-        if (!open && !saving) close();
+        if (!open && !saving) (backToChat ?? close)();
       }}
     >
       <ModalHeader
@@ -315,8 +317,12 @@ export function DayPlan({
         </p>
       )}
       <ModalFooter>
-        <Button variant="secondary" disabled={saving} onClick={close}>
-          {week ? "Back to week" : "Cancel"}
+        <Button
+          variant="secondary"
+          disabled={saving}
+          onClick={backToChat ?? close}
+        >
+          {backToChat ? "Back to chat" : week ? "Back to week" : "Cancel"}
         </Button>
         <Button
           leadingIcon={RiCheckboxMultipleLine}
