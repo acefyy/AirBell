@@ -2,7 +2,7 @@
 
 **Can we keep recess on a smog day?**
 
-[Try the school demo](https://airbell.me/planner?demo) · [Explore Lahore's air quality](https://airbell.me/replay) · [Read the pilot plan](docs/pilot.md) · [Run locally](#run-locally)
+[Try the school demo](https://airbell.me/planner?demo) · [Explore Lahore's air quality](https://airbell.me/replay) · [Project story](docs/submission.md) · [Read the pilot plan](docs/pilot.md) · [Run locally](#run-locally)
 
 At Willow Grove, both PE and recess could move to noon. The same teacher covers both. Give PE the noon slot and AirBell finds room for recess at 2 pm. Take PE off the list and recess gets noon back.
 

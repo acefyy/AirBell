@@ -11,7 +11,7 @@ import {
   type ScanRow,
   validateDraft,
 } from "../lib/copilot";
-import { allowCopilot } from "../lib/copilot-server";
+import { allowCopilot, interpret } from "../lib/copilot-server";
 
 const w = seed(),
   f = example(w.school),
@@ -101,7 +101,82 @@ test("Cloud requests have a per-account burst limit", () => {
   assert.equal(allowCopilot("b", 100), true);
   assert.equal(allowCopilot("a", 60001), true);
 });
-import { interpret } from "../lib/copilot-server";
+test("Planner commands recover from the clarification replies seen in the live demo", async () => {
+  const clarification = {
+    intent: { ...intent, kind: "clarify", date: "" },
+    reply: "Which activity would you like to reschedule?",
+  };
+  const send: typeof fetch = async () =>
+    Response.json({
+      choices: [{ message: { content: JSON.stringify(clarification) } }],
+    });
+  const run = async (question: string, selected = date, school = w) => {
+    const result = await interpret({ question, date: selected }, school, send);
+    assert.ok("intent" in result);
+    return respond(question, result.intent, result.reply, undefined, school, f);
+  };
+  const review = await run("What needs review?");
+  assert.equal(review.answer?.title, "3 proposed changes");
+  assert.equal(review.reply, "");
+  const closed = await run("What if Main hall is closed?");
+  assert.deepEqual(closed.answer?.proposal?.rooms, ["Main hall"]);
+  assert.match(closed.answer!.impact, /95 → 30/);
+  assert.equal(closed.answer?.title, "2 proposed changes · 1 still to review");
+  const skip = await run("Skip Grade 6 PE");
+  assert.equal(skip.answer?.hold, "Grade 6 PE");
+  assert.equal(
+    skip.answer?.lines.find((line) => line.name === "Morning recess")?.detail,
+    "Move to 12:00–12:20",
+  );
+  const selected = "2026-12-30";
+  assert.equal(
+    (await run("Show my day plan", selected)).answer?.date,
+    selected,
+  );
+  assert.equal(
+    (await run("What needs review today?", selected)).answer?.date,
+    date,
+  );
+  const tomorrow = await run(
+    "What if the GYM is unavailable tomorrow?",
+    selected,
+  );
+  assert.equal(tomorrow.answer?.date, "2026-12-29");
+  assert.deepEqual(tomorrow.answer?.rooms, ["Gym"]);
+  const schedule = await run("Show tomorrow’s timetable", selected);
+  assert.equal(schedule.answer?.date, "2026-12-29");
+  assert.equal(schedule.answer?.proposal, undefined);
+  const followUp = await interpret(
+    {
+      question: "What if Main hall is closed?",
+      date: selected,
+      previous: conversationHistory([schedule]),
+    },
+    w,
+    send,
+  );
+  assert.ok("intent" in followUp);
+  assert.equal(followUp.intent.date, "2026-12-29");
+  assert.deepEqual(followUp.intent.unavailable, ["Main hall"]);
+  const other = await run(
+    "What if Activity room is closed?",
+    date,
+    seed("respiratory"),
+  );
+  assert.deepEqual(other.answer?.rooms, ["Activity room"]);
+  for (const q of [
+    "How do I review?",
+    "What if Gym is closed and I skip PE?",
+    "What if Library is closed?",
+    "Is PE safe?",
+    "Approve my day plan",
+  ]) {
+    const result = await run(q);
+    assert.equal(result.answer, undefined);
+    assert.equal(result.reply, clarification.reply);
+  }
+});
+
 test("Groq receives only requested content and invalid replies are rejected", async () => {
   const rows = [garden];
   const replies = [
@@ -132,7 +207,7 @@ test("Groq receives only requested content and invalid replies are rejected", as
   };
   assert.deepEqual(await interpret(query, w, send), {
     intent,
-    reply: "Let’s check.",
+    reply: "",
   });
   assert.deepEqual(await interpret({ date, image: "/9j/AAAA" }, w, send), {
     rows,
